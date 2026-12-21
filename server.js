@@ -7,10 +7,16 @@ const express = require('express');
 const { Server } = require('socket.io');
 const { Chess } = require('chess.js');
 const db = require('./db');
+const skins = require('./skins');
 
 const PORT = Number(process.env.PORT) || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN || '';
 const DEV = process.env.DEV === '1';          // faqat kompyuterda sinash uchun
+const TG_API = process.env.TELEGRAM_API || 'https://api.telegram.org';
+// Stars sotuvi: faqat STARS=1, BOT_TOKEN va DATA_DIR (doimiy xotira papkasi) berilgandagina yoqiladi.
+// DATA_DIR sharti bor: sotib olingan skin server qayta ishga tushganda yoʻqolib ketmasligi uchun.
+const STARS_ENABLED = process.env.STARS === '1' && !!BOT_TOKEN && !!process.env.DATA_DIR;
+const SUPPORT = process.env.SUPPORT_CONTACT || 'Savol va muammolar uchun shu botga yozing.'
 
 const MODES = {
   blitz: { label: 'Blitz 3+2', base: 180000, inc: 2000 },
@@ -123,7 +129,8 @@ function emitTo(userId, ev, data) {
 
 function meInfo(u) {
   return { id: u.id, pid: u.pid, name: u.name, username: u.username || '', photo: u.photo || '',
-           rating: u.rating, games: u.games, wins: u.wins, losses: u.losses, draws: u.draws };
+           rating: u.rating, games: u.games, wins: u.wins, losses: u.losses, draws: u.draws,
+           equipped: skins.equippedOf(u) };
 }
 
 function statePayload(g) {
@@ -138,6 +145,10 @@ function statePayload(g) {
   };
 }
 
+function skinOfPlayer(p) {
+  return p.bot ? Object.assign({}, skins.DEFAULTS) : skins.equippedOf(db.getUser(p.id));
+}
+
 function startPayload(g, color, resumed) {
   const opp = g.players[other(color)];
   return Object.assign(statePayload(g), {
@@ -146,6 +157,7 @@ function startPayload(g, color, resumed) {
     color,
     myRating: g.players[color].rating,
     opponent: { name: opp.name, rating: opp.rating, bot: !!opp.bot },
+    skins: { me: skinOfPlayer(g.players[color]), opp: skinOfPlayer(opp) },
     weight: opp.bot ? BOT_WEIGHT : 1,
     resumed: !!resumed
   });
@@ -271,6 +283,12 @@ function finish(g, winner, reason) {
     }
     db.save();
   }
+  const unlocked = {};
+  for (const c of humans(g)) {
+    const u = db.getUser(g.players[c].id);
+    unlocked[c] = skins.checkUnlocks(u).map(s => ({ id: s.id, name: s.name, type: s.type }));
+    if (unlocked[c].length) db.save();
+  }
   for (const c of humans(g)) {
     const user = db.getUser(g.players[c].id);
     emitTo(user.id, 'game_over', {
@@ -282,6 +300,7 @@ function finish(g, winner, reason) {
       fen: g.chess.fen()
     });
     emitTo(user.id, 'me', meInfo(user));
+    if (unlocked[c].length) emitTo(user.id, 'skins_unlocked', unlocked[c]);
     activeGame.delete(user.id);
   }
 }
@@ -367,6 +386,7 @@ io.on('connection', socket => {
   online.set(uid, socket);
   if (prev && prev !== socket) { prev.emit('replaced'); prev.disconnect(true); }
 
+  if (skins.checkUnlocks(user).length) db.save();
   socket.emit('me', meInfo(user));
 
   const g = activeGame.get(uid);
@@ -396,6 +416,57 @@ io.on('connection', socket => {
     const other = db.getByPid(pid);
     if (!other) return cb({ ok: false });
     cb({ ok: true, own: false, profile: db.profileOf(other, false) });
+  });
+
+  // ----- Skinlar -----
+  function skinsPayload() {
+    return {
+      catalog: skins.CATALOG,
+      owned: skins.CATALOG.filter(s => skins.owns(user, s.id)).map(s => s.id),
+      equipped: skins.equippedOf(user),
+      progress: skins.progressOf(user),
+      starsEnabled: STARS_ENABLED
+    };
+  }
+  socket.on('skins', (d, cb) => { if (typeof cb === 'function') cb(skinsPayload()); });
+
+  socket.on('equip', (d, cb) => {
+    if (typeof cb !== 'function') cb = () => {};
+    if (!d || typeof d !== 'object') return cb({ ok: false });
+    const next = Object.assign({}, user.equipped);
+    for (const k of Object.keys(skins.DEFAULTS)) {
+      if (d[k] === undefined) continue;
+      const s = skins.BY_ID[d[k]];
+      if (!s || s.type !== k || !skins.owns(user, s.id)) return cb({ ok: false, error: 'locked' });
+      next[k] = s.id;
+    }
+    user.equipped = next;
+    db.save();
+    cb({ ok: true, equipped: skins.equippedOf(user) });
+  });
+
+  let lastBuy = 0;
+  socket.on('buy', async (d, cb) => {
+    if (typeof cb !== 'function') return;
+    if (!STARS_ENABLED) return cb({ ok: false, error: 'disabled' });
+    const s = d && skins.BY_ID[d.skin];
+    if (!s || s.rule.t !== 'stars') return cb({ ok: false, error: 'bad_skin' });
+    if (skins.owns(user, s.id)) return cb({ ok: false, error: 'owned' });
+    if (Date.now() - lastBuy < 3000) return cb({ ok: false, error: 'slow' });
+    lastBuy = Date.now();
+    try {
+      const url = await tgApi('createInvoiceLink', {
+        title: s.name.slice(0, 32),
+        description: 'Shaxmat skini: ' + s.name,
+        payload: 's:' + s.id + ':' + uid,
+        currency: 'XTR',
+        prices: [{ label: s.name.slice(0, 32), amount: s.rule.v }]
+      });
+      cb({ ok: true, url });
+    } catch (e) {
+      console.error('createInvoiceLink xatosi:', e.message);
+      cb({ ok: false, error: 'telegram' });
+    }
   });
 
   socket.on('bot', (d) => {
@@ -440,7 +511,84 @@ io.on('connection', socket => {
   });
 });
 
+// ---------- Telegram Bot API (Stars toʻlovlari) ----------
+async function tgApi(method, body) {
+  const ctl = new AbortController();
+  const to = setTimeout(() => ctl.abort(), 40000);
+  try {
+    const r = await fetch(TG_API + '/bot' + BOT_TOKEN + '/' + method, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body || {}), signal: ctl.signal
+    });
+    const j = await r.json();
+    if (!j.ok) { const e = new Error(j.description || 'telegram error'); e.code = j.error_code; throw e; }
+    return j.result;
+  } finally { clearTimeout(to); }
+}
+
+// Toʻlov payloadini tekshiradi: "s:<skin>:<userId>". Skin sotuvda, narx va foydalanuvchi mos boʻlishi shart.
+function checkPayment(payload, fromId, currency, amount) {
+  const m = /^s:([a-z_]+):(.+)$/.exec(String(payload || ''));
+  if (!m) return { ok: false, why: 'Notoʻgʻri buyurtma' };
+  const s = skins.BY_ID[m[1]];
+  if (!s || s.rule.t !== 'stars') return { ok: false, why: 'Bu skin sotilmaydi' };
+  if (m[2] !== String(fromId)) return { ok: false, why: 'Buyurtma boshqa foydalanuvchiga tegishli' };
+  if (currency !== 'XTR' || Number(amount) !== s.rule.v) return { ok: false, why: 'Narx mos kelmadi' };
+  return { ok: true, skin: s, uid: m[2] };
+}
+
+function grantPaid(chk, sp) {
+  const user = db.getUser(chk.uid);
+  if (!user.skins.includes(chk.skin.id)) user.skins.push(chk.skin.id);
+  db.addPayment(user, { id: sp.telegram_payment_charge_id, skin: chk.skin.id, stars: sp.total_amount, t: Date.now() });
+  db.flush();                                          // pul olingan: darrov diskka yozamiz
+  emitTo(user.id, 'skin_granted', { id: chk.skin.id, name: chk.skin.name, type: chk.skin.type });
+  console.log('Stars toʻlovi: ' + chk.skin.id + ' ' + sp.total_amount + '⭐ foydalanuvchi ' + user.pid);
+}
+
+async function handleUpdate(up) {
+  if (up.pre_checkout_query) {
+    const q = up.pre_checkout_query;
+    const chk = checkPayment(q.invoice_payload, q.from && q.from.id, q.currency, q.total_amount);
+    const own = chk.ok && skins.owns(db.getUser(chk.uid), chk.skin.id);
+    await tgApi('answerPreCheckoutQuery', chk.ok && !own
+      ? { pre_checkout_query_id: q.id, ok: true }
+      : { pre_checkout_query_id: q.id, ok: false, error_message: own ? 'Bu skin sizda allaqachon bor' : chk.why });
+  } else if (up.message && up.message.successful_payment) {
+    const sp = up.message.successful_payment;
+    if (db.findPayment(sp.telegram_payment_charge_id)) return;            // takroriy xabar
+    const chk = checkPayment(sp.invoice_payload, up.message.from && up.message.from.id, sp.currency, sp.total_amount);
+    if (!chk.ok) { console.error('QO‘LDA KO‘RIB CHIQING: yaroqsiz toʻlov', sp.telegram_payment_charge_id, chk.why); return; }
+    grantPaid(chk, sp);
+  } else if (up.message && up.message.text) {
+    const text = up.message.text.split(/[\s@]/)[0];
+    const reply = {
+      '/paysupport': 'Toʻlov bilan bogʻliq muammo boʻlsa: ' + SUPPORT + ' Toʻlov raqamingizni yuboring.',
+      '/terms': 'Skinlar faqat bezak uchun, oʻyin kuchiga taʼsir qilmaydi. Sotib olingan skin hisobingizga biriktiriladi.',
+      '/start': 'Shaxmat oʻynash uchun pastdagi menyu tugmasini bosing.'
+    }[text];
+    if (reply) await tgApi('sendMessage', { chat_id: up.message.chat.id, text: reply });
+  }
+}
+
+async function pollTelegram() {
+  try { await tgApi('deleteWebhook', {}); } catch (e) { console.error('deleteWebhook:', e.message); }
+  let offset = 0;
+  for (;;) {
+    try {
+      const ups = await tgApi('getUpdates', { offset, timeout: 25, allowed_updates: ['message', 'pre_checkout_query'] });
+      for (const up of ups) {
+        offset = up.update_id + 1;
+        try { await handleUpdate(up); } catch (e) { console.error('update xatosi:', e.message); }
+      }
+    } catch (e) {
+      await new Promise(r => setTimeout(r, e.code === 409 ? 10000 : 5000));   // 409: eski server hali ishlayapti
+    }
+  }
+}
+
 startEngine();
+if (STARS_ENABLED) pollTelegram(); else if (process.env.STARS === '1') console.warn('STARS=1, lekin BOT_TOKEN yoki DATA_DIR yoʻq: sotuv oʻchirilgan');
 server.listen(PORT, () => {
   console.log('Shaxmat server: http://localhost:' + PORT + (DEV ? '  (DEV rejim)' : ''));
   if (!DEV && !BOT_TOKEN) console.warn('Diqqat: BOT_TOKEN oʻrnatilmagan, hech kim kira olmaydi!');
