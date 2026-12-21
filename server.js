@@ -122,7 +122,8 @@ function emitTo(userId, ev, data) {
 }
 
 function meInfo(u) {
-  return { id: u.id, name: u.name, rating: u.rating, games: u.games, wins: u.wins, losses: u.losses, draws: u.draws };
+  return { id: u.id, pid: u.pid, name: u.name, username: u.username || '', photo: u.photo || '',
+           rating: u.rating, games: u.games, wins: u.wins, losses: u.losses, draws: u.draws };
 }
 
 function statePayload(g) {
@@ -261,6 +262,12 @@ function finish(g, winner, reason) {
       else if (score[c] === 0) user.losses++;
       else user.draws++;
       change[c] = d;
+      db.addHistory(user, {
+        t: Date.now(), mode: g.mode, color: c,
+        result: score[c] === 1 ? 'w' : score[c] === 0 ? 'l' : 'd',
+        change: d, reason,
+        opp: g.players[o].name, oppRating: g.players[o].rating, bot: !!g.players[o].bot
+      });
     }
     db.save();
   }
@@ -348,7 +355,7 @@ io.use((socket, next) => {
   }
   if (!tg) return next(new Error('auth'));
   const name = [tg.first_name, tg.last_name].filter(Boolean).join(' ') || tg.username;
-  socket.data.user = db.getUser(tg.id, name);
+  socket.data.user = db.getUser(tg.id, name, { photo: tg.photo_url, username: tg.username });
   next();
 });
 
@@ -380,6 +387,16 @@ io.on('connection', socket => {
   });
 
   socket.on('cancel', () => removeFromQueues(uid));
+
+  // Profil: pid yoʻq boʻlsa oʻzimiznikini (tarix bilan), boʻlsa boshqaning ochiq profilini beradi
+  socket.on('profile', (d, cb) => {
+    if (typeof cb !== 'function') return;
+    const pid = d && d.pid;
+    if (!pid || pid === user.pid) return cb({ ok: true, own: true, profile: db.profileOf(user, true) });
+    const other = db.getByPid(pid);
+    if (!other) return cb({ ok: false });
+    cb({ ok: true, own: false, profile: db.profileOf(other, false) });
+  });
 
   socket.on('bot', (d) => {
     const mode = d && d.mode;
