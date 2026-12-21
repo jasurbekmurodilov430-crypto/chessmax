@@ -60,6 +60,22 @@
   table { width: 100%; border-collapse: collapse; text-align: left; }
   td, th { padding: 7px 4px; border-bottom: 1px solid var(--line); }
   .plus { color: var(--green); font-weight: 700; } .minus { color: var(--red); font-weight: 700; }
+  /* profil */
+  .ava { border-radius: 50%; background: #dfe6f3; color: #3a4a6b; display: inline-flex; align-items: center; justify-content: center;
+         font-weight: 700; overflow: hidden; flex: none; object-fit: cover; }
+  .who { display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; min-width: 0; }
+  .who .nm2 { font-size: 20px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px; }
+  .grid4 div { background: #f6f6f9; border-radius: 10px; padding: 8px 2px; }
+  .grid4 b { display: block; font-size: 20px; }
+  .hist { text-align: left; }
+  .hist .it { display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); gap: 8px; }
+  .hist .it:last-child { border-bottom: none; }
+  .hist .res { font-weight: 700; width: 24px; text-align: center; border-radius: 6px; color: #fff; padding: 2px 0; flex: none; }
+  .hist .res.w { background: var(--green); } .hist .res.l { background: var(--red); } .hist .res.d { background: #8a8a92; }
+  .hist .mid { flex: 1; min-width: 0; }
+  .hist .mid div:first-child { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #top-table tr.clk { cursor: pointer; }
 </style>
 </head>
 <body>
@@ -69,7 +85,10 @@
 <div id="s-menu" class="screen on">
   <h2>♟ Shaxmat</h2>
   <div class="card">
-    <div class="row"><div class="big" id="me-name">...</div><div class="muted" id="me-record"></div></div>
+    <div class="row">
+      <div class="who" id="me-who"><span id="me-ava"></span><div style="min-width:0"><div class="nm2" id="me-name">...</div><div class="muted" id="me-record"></div></div></div>
+      <div class="muted">Profil ›</div>
+    </div>
     <div class="ratings" style="margin-top:10px">
       <div><div class="muted">Blitz 3+2</div><div class="big" id="r-blitz">-</div></div>
       <div><div class="muted">Rapid 10+0</div><div class="big" id="r-rapid">-</div></div>
@@ -87,8 +106,39 @@
     </select>
     <button id="btn-bot" class="sec">Botga qarshi oʻynash</button>
   </div>
+  <button id="btn-profile" class="sec">👤 Mening profilim</button>
   <button id="btn-top" class="sec">🏆 Reyting jadvali</button>
   <div id="conn" class="muted" style="margin-top:10px"></div>
+</div>
+
+<!-- PROFIL -->
+<div id="s-profile" class="screen">
+  <div class="card">
+    <div id="p-ava"></div>
+    <div class="big" id="p-name" style="margin-top:8px"></div>
+    <div class="muted" id="p-user"></div>
+    <div class="muted" id="p-since"></div>
+  </div>
+  <div class="card">
+    <div class="ratings">
+      <div><div class="muted">Blitz 3+2</div><div class="big" id="p-r-blitz">-</div><div class="muted" id="p-g-blitz"></div></div>
+      <div><div class="muted">Rapid 10+0</div><div class="big" id="p-r-rapid">-</div><div class="muted" id="p-g-rapid"></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="grid4">
+      <div><b id="p-total">0</b><span class="muted">Oʻyin</span></div>
+      <div><b id="p-wins">0</b><span class="muted">Gʻalaba</span></div>
+      <div><b id="p-draws">0</b><span class="muted">Durang</span></div>
+      <div><b id="p-losses">0</b><span class="muted">Magʻlub</span></div>
+    </div>
+    <div class="muted" style="margin-top:10px">Gʻalaba foizi: <b id="p-rate">0%</b></div>
+  </div>
+  <div class="card" id="p-hist-card">
+    <div class="muted" style="text-align:left;margin-bottom:4px">Oxirgi oʻyinlar</div>
+    <div class="hist" id="p-hist"></div>
+  </div>
+  <button id="btn-p-back" class="sec">‹ Orqaga</button>
 </div>
 
 <!-- QIDIRUV -->
@@ -252,8 +302,22 @@
   function esc(s) { return $('<div>').text(s).html(); }
 
   // ===== MENYU =====
+  // Avatar: Telegram rasmi, yoʻq boʻlsa ismning bosh harfi
+  function avatar(photo, name, size) {
+    var $w = $('<span class="ava">').css({ width: size, height: size, fontSize: Math.round(size * 0.45) });
+    var letter = (String(name || '?').trim().charAt(0) || '?').toUpperCase();
+    if (photo) {
+      var $img = $('<img class="ava">').css({ width: size, height: size }).attr({ referrerpolicy: 'no-referrer', alt: '' });
+      $img.on('error', function () { $w.empty().text(letter); });
+      $img.attr('src', photo);
+      return $w.append($img);
+    }
+    return $w.text(letter);
+  }
+
   function renderMe() {
     if (!me) return;
+    $('#me-ava').empty().append(avatar(me.photo, me.name, 48));
     $('#me-name').text(me.name);
     $('#me-record').text(me.wins + ' g · ' + me.draws + ' d · ' + me.losses + ' m');
     $('#r-blitz').text(me.rating.blitz);
@@ -276,11 +340,59 @@
     $.getJSON('/api/leaderboard', { mode: mode }, function (rows) {
       if (!rows.length) { $('#top-table').html('<tr><td class="muted">Hali hech kim oʻynamagan</td></tr>'); return; }
       var h = '<tr class="muted"><th>#</th><th>Ism</th><th>Reyting</th><th>Oʻyin</th></tr>';
-      rows.forEach(function (r, i) { h += '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td><b>' + r.rating + '</b></td><td>' + r.games + '</td></tr>'; });
+      rows.forEach(function (r, i) { h += '<tr class="clk" data-pid="' + esc(r.pid) + '"><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td><b>' + r.rating + '</b></td><td>' + r.games + '</td></tr>'; });
       $('#top-table').html(h);
     });
   });
+  $('#top-table').on('click', 'tr.clk', function () { openProfile($(this).attr('data-pid')); });
   $('#btn-top-close').on('click', function () { $('#m-top').removeClass('on'); });
+
+  // ===== PROFIL =====
+  var MODE_LABEL = { blitz: 'Blitz', rapid: 'Rapid' };
+  function fmtDate(ts) {
+    var d = new Date(ts), p = function (n) { return ('0' + n).slice(-2); };
+    return p(d.getDate()) + '.' + p(d.getMonth() + 1) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function renderProfile(r) {
+    var p = r.profile;
+    $('#p-ava').empty().append(avatar(p.photo, p.name, 84));
+    $('#p-name').text(p.name);
+    $('#p-user').text(p.username ? '@' + p.username : '');
+    $('#p-since').text('Aʼzo boʻlgan: ' + new Date(p.created).toLocaleDateString());
+    ['blitz', 'rapid'].forEach(function (m) {
+      $('#p-r-' + m).text(p.rating[m]);
+      $('#p-g-' + m).text(p.games[m] + ' ta oʻyin');
+    });
+    $('#p-total').text(p.stats.total); $('#p-wins').text(p.stats.wins);
+    $('#p-draws').text(p.stats.draws); $('#p-losses').text(p.stats.losses);
+    $('#p-rate').text(p.stats.winRate + '%');
+    $('#p-hist-card').toggle(!!r.own);
+    var $h = $('#p-hist').empty();
+    if (r.own) {
+      if (!p.history || !p.history.length) $h.append('<div class="muted" style="padding:10px 0;text-align:center">Hali oʻyin yoʻq</div>');
+      (p.history || []).forEach(function (g) {
+        var ch = g.change > 0 ? '+' + g.change : String(g.change);
+        var $it = $('<div class="it">');
+        $it.append($('<div class="res ' + g.result + '">').text(g.result === 'w' ? 'G' : g.result === 'l' ? 'M' : 'D'));
+        var $mid = $('<div class="mid">');
+        $mid.append($('<div>').text((g.bot ? '🤖 ' : '') + g.opp + ' (' + g.oppRating + ')'));
+        $mid.append($('<div class="muted">').text(MODE_LABEL[g.mode] + ' · ' + fmtDate(g.t)));
+        $it.append($mid);
+        $it.append($('<div class="' + (g.change > 0 ? 'plus' : g.change < 0 ? 'minus' : 'muted') + '">').text(ch));
+        $h.append($it);
+      });
+    }
+    show('s-profile');
+  }
+  function openProfile(pid) {
+    socket.emit('profile', pid ? { pid: pid } : {}, function (r) {
+      if (!r || !r.ok) { showAlert('Profil topilmadi'); return; }
+      $('#m-top').removeClass('on');
+      renderProfile(r);
+    });
+  }
+  $('#me-who, #btn-profile').on('click', function () { openProfile(); });
+  $('#btn-p-back').on('click', function () { show('s-menu'); });
 
   // ===== QIDIRUV =====
   function stopSearch() { clearInterval(searchTimer); searchTimer = null; $('#bot-offer').hide(); }
