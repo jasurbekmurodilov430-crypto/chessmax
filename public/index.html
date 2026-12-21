@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Shaxmat</title>
+<link rel="stylesheet" href="/vendor/chessboard.min.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { --bg:#f3f3f3; --card:#fff; --text:#1d1d1f; --muted:#6b6b72; --blue:#2f80ed; --green:#1f9d55; --red:#d93025; --line:#e1e1e6; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, 'Segoe UI', Roboto, sans-serif; margin: 0; background: var(--bg); color: var(--text); text-align: center; }
+  .screen { display: none; padding: 12px; max-width: 480px; margin: 0 auto; }
+  .screen.on { display: block; }
+  h2 { margin: 8px 0 12px; }
+  .card { background: var(--card); border-radius: 14px; padding: 14px; margin: 10px 0; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  button, select { font-size: 16px; padding: 12px 16px; border-radius: 10px; border: 1px solid #c9c9cf; background: #fff; color: var(--text); }
+  button { background: var(--blue); color: #fff; border: none; width: 100%; margin: 5px 0; font-weight: 600; }
+  button.sec { background: #fff; color: var(--text); border: 1px solid #c9c9cf; font-weight: 500; }
+  button.danger { background: var(--red); }
+  button.green { background: var(--green); }
+  select { width: 100%; margin: 5px 0; }
+  .seg { display: flex; gap: 6px; }
+  .seg button { margin: 0; background: #fff; color: var(--text); border: 1px solid #c9c9cf; }
+  .seg button.on { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .row { display: flex; justify-content: space-between; align-items: center; }
+  .muted { color: var(--muted); font-size: 14px; }
+  .big { font-size: 22px; font-weight: 700; }
+  .ratings { display: flex; gap: 10px; }
+  .ratings div { flex: 1; background: #f6f6f9; border-radius: 10px; padding: 8px; }
+  /* O'yin paneli */
+  #board { width: 100%; max-width: 440px; margin: 6px auto; touch-action: manipulation; }
+  .bar { display: flex; justify-content: space-between; align-items: center; max-width: 440px; margin: 0 auto; padding: 6px 10px;
+         background: var(--card); border-radius: 10px; }
+  .bar .nm { font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62%; }
+  .clock { font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 700; padding: 2px 10px; border-radius: 8px; background: #eee; }
+  .clock.run { background: #222; color: #fff; }
+  .clock.low { background: var(--red); color: #fff; }
+  #status { margin: 8px 0; min-height: 24px; font-size: 16px; }
+  .spin { width: 44px; height: 44px; border: 5px solid #ddd; border-top-color: var(--blue); border-radius: 50%; margin: 20px auto; animation: sp 1s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  /* taxta */
+  .white-1e1d7 { background-color: var(--light, #f0d9b5); }
+  .black-3c85d { background-color: var(--dark, #b58863); }
+  .square-55d63 { cursor: pointer; }
+  .last-sq { box-shadow: inset 0 0 0 100px rgba(255, 235, 59, .35); }
+  .sel-sq::after { content: ''; position: absolute; inset: 0; background: rgba(255, 215, 0, .5); pointer-events: none; }
+  .hint-sq::after { content: ''; position: absolute; left: 50%; top: 50%; width: 30%; height: 30%; transform: translate(-50%, -50%);
+                    border-radius: 50%; background: rgba(20, 110, 60, .6); pointer-events: none; }
+  .capture-sq::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 4px rgba(210, 40, 40, .75); pointer-events: none; }
+  .check-sq { background-image: radial-gradient(circle at center, rgba(255, 60, 60, .95) 30%, rgba(255, 60, 60, .3) 85%); }
+  #alert { position: fixed; left: 50%; top: 14px; transform: translate(-50%, -90px); z-index: 30; background: var(--red); color: #fff;
+           font-size: 18px; font-weight: bold; padding: 10px 20px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.3);
+           transition: transform .25s; pointer-events: none; white-space: nowrap; max-width: 92vw; }
+  #alert.show { transform: translate(-50%, 0); }
+  /* oyna */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; z-index: 20; padding: 18px; }
+  .modal.on { display: flex; }
+  .modal .box { background: #fff; border-radius: 16px; padding: 20px; width: 100%; max-width: 360px; max-height: 80vh; overflow: auto; }
+  table { width: 100%; border-collapse: collapse; text-align: left; }
+  td, th { padding: 7px 4px; border-bottom: 1px solid var(--line); }
+  .plus { color: var(--green); font-weight: 700; } .minus { color: var(--red); font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="alert"></div>
+
+<!-- MENYU -->
+<div id="s-menu" class="screen on">
+  <h2>♟ Shaxmat</h2>
+  <div class="card">
+    <div class="row"><div class="big" id="me-name">...</div><div class="muted" id="me-record"></div></div>
+    <div class="ratings" style="margin-top:10px">
+      <div><div class="muted">Blitz 3+2</div><div class="big" id="r-blitz">-</div></div>
+      <div><div class="muted">Rapid 10+0</div><div class="big" id="r-rapid">-</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="muted" style="margin-bottom:6px">Rejim</div>
+    <div class="seg"><button id="m-blitz" class="on">Blitz 3+2</button><button id="m-rapid">Rapid 10+0</button></div>
+    <button id="btn-find" class="green" style="margin-top:12px">Odam bilan oʻynash (reyting)</button>
+  </div>
+  <div class="card">
+    <div class="muted">Botga qarshi (reyting 30% ta'sir qiladi)</div>
+    <select id="bot-level">
+      <option value="1">Oson</option><option value="2" selected>Oʻrta</option><option value="3">Qiyin</option><option value="4">Usta</option>
+    </select>
+    <button id="btn-bot" class="sec">Botga qarshi oʻynash</button>
+  </div>
+  <button id="btn-top" class="sec">🏆 Reyting jadvali</button>
+  <div id="conn" class="muted" style="margin-top:10px"></div>
+</div>
+
+<!-- QIDIRUV -->
+<div id="s-search" class="screen">
+  <h2 id="search-title">Raqib qidirilmoqda...</h2>
+  <div class="spin"></div>
+  <div class="muted" id="search-time">0 s</div>
+  <div class="card" id="bot-offer" style="display:none">
+    <div>Hozircha raqib topilmadi.</div>
+    <div class="muted" style="margin:6px 0">Botga qarshi oʻynashingiz mumkin, lekin reyting kamroq oʻzgaradi (30%).</div>
+    <select id="bot-level2">
+      <option value="1">Oson</option><option value="2" selected>Oʻrta</option><option value="3">Qiyin</option><option value="4">Usta</option>
+    </select>
+    <button id="btn-bot2" class="green">Botga qarshi oʻynash</button>
+  </div>
+  <button id="btn-cancel" class="sec">Bekor qilish</button>
+</div>
+
+<!-- OYIN -->
+<div id="s-game" class="screen">
+  <div class="bar"><div class="nm" id="opp-name">-</div><div class="clock" id="opp-clock">0:00</div></div>
+  <div id="board"></div>
+  <div class="bar"><div class="nm" id="my-name">-</div><div class="clock" id="my-clock">0:00</div></div>
+  <div id="status"></div>
+  <button id="btn-resign" class="sec">🏳 Taslim boʻlish</button>
+</div>
+
+<!-- NATIJA -->
+<div id="m-over" class="modal"><div class="box">
+  <div class="big" id="over-title"></div>
+  <div class="muted" id="over-reason" style="margin:6px 0 12px"></div>
+  <div id="over-rating" class="big"></div>
+  <div class="muted" id="over-note"></div>
+  <button id="btn-again" class="green" style="margin-top:14px">Yana oʻynash</button>
+  <button id="btn-home" class="sec">Menyu</button>
+</div></div>
+
+<!-- REYTING JADVALI -->
+<div id="m-top" class="modal"><div class="box">
+  <div class="big" id="top-title">Reyting jadvali</div>
+  <table id="top-table"></table>
+  <button id="btn-top-close" class="sec" style="margin-top:12px">Yopish</button>
+</div></div>
+
+<script src="/vendor/jquery.min.js"></script>
+<script src="/vendor/chessboard.min.js"></script>
+<script src="/vendor/chess.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  var tg = window.Telegram && Telegram.WebApp;
+  try { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) {}
+
+  // ===== SKINLAR =====
+  // Yangi skin qoʻshish uchun shu roʻyxatga yana bitta blok yozing.
+  var SKINS = {
+    klassik: {
+      light: '#f0d9b5', dark: '#b58863',
+      white: { fill: '#ffffff', stroke: '#1c1c1c', detail: '#1c1c1c' },
+      black: { fill: '#1c1c1c', stroke: '#1c1c1c', detail: '#8a8a8a' }
+    }
+  };
+  var currentSkin = SKINS.klassik;
+
+  // ===== DONALAR (klassik siluet uslubi, 100x100 maydonda) =====
+  // Pogʻonali poydevor (hamma donada bir xil)
+  var BASE = '<path d="M20 92 Q20 86 26 85 H74 Q80 86 80 92 Z"/>' +
+             '<path d="M25 85 Q25 80 30 79 H70 Q75 80 75 85 Z"/>' +
+             '<path d="M30 79 Q32 75 36 74 H64 Q68 75 70 79 Z"/>';
+  var BASE_DETAIL = '<path d="M26 85 H74"/><path d="M31 79 H69"/>';
+  // Tana: pastdan tepaga silliq egilib torayadi
+  function stem(topY, w) {
+    return '<path d="M36 74 C42 68 ' + (50 - w) + ' ' + (topY + 16) + ' ' + (50 - w) + ' ' + topY +
+           ' H' + (50 + w) + ' C' + (50 + w) + ' ' + (topY + 16) + ' 58 68 64 74 Z"/>';
+  }
+  var SHAPES = {
+    P: {
+      body: stem(52, 4.5) +
+            '<rect x="38" y="47" width="24" height="6" rx="3"/><circle cx="50" cy="36" r="11"/>',
+      detail: ''
+    },
+    R: {
+      body: stem(44, 7.5) +
+            '<path d="M33 22 H41 V29 H46 V22 H54 V29 H59 V22 H67 V40 L64 44 H36 L33 40 Z"/>',
+      detail: '<path d="M36 39 H64"/>'
+    },
+    N: {
+      body: '<path d="M32 74 C29 58 30 40 40 26 C41 20 44 13 49 8 C53 11 55 14 56 17 C66 18 76 28 80 42 C82 48 84 54 82 58 C80 62 75 62 72 60 C68 58 64 56 61 55 C65 60 66 66 62 70 C60 72 62 73 68 74 Z"/>',
+      detail: '<path d="M41 30 C34 42 33 58 36 70"/><path d="M46 24 C40 34 38 46 39 56"/>' +
+              '<path d="M52 18 C55 23 55 29 53 33"/><path d="M64 38 C68 43 68 50 64 54"/>' +
+              '<ellipse cx="63" cy="31" rx="2.8" ry="2.2" fill="currentColor" stroke="none"/>' +
+              '<circle cx="79" cy="54" r="1.4" fill="currentColor" stroke="none"/>'
+    },
+    B: {
+      body: stem(54, 5) +
+            '<rect x="38" y="49" width="24" height="6" rx="3"/>' +
+            '<path d="M50 14 C64 24 66 40 58 49 H42 C34 40 36 24 50 14 Z"/>' +
+            '<circle cx="50" cy="11" r="4"/>',
+      detail: '<path d="M47 26 L55 36"/>'
+    },
+    Q: {
+      body: stem(52, 5.5) +
+            '<rect x="37" y="47" width="26" height="6" rx="3"/>' +
+            '<path d="M33 20 L41 45 H59 L67 20 L59 30 L56 12 L50 28 L44 12 L41 30 Z"/>' +
+            '<circle cx="33" cy="18" r="3"/><circle cx="44" cy="10" r="3"/>' +
+            '<circle cx="56" cy="10" r="3"/><circle cx="67" cy="18" r="3"/>',
+      detail: ''
+    },
+    K: {
+      body: stem(52, 5.5) +
+            '<rect x="37" y="47" width="26" height="6" rx="3"/>' +
+            '<path d="M39 46 L36 30 C36 22 42 19 50 19 C58 19 64 22 64 30 L61 46 Z"/>' +
+            '<rect x="47" y="3" width="6" height="20" rx="2"/><rect x="41" y="8" width="18" height="6" rx="2"/>',
+      detail: '<path d="M45 26 V42"/><path d="M55 26 V42"/>'
+    }
+  };
+
+  function pieceTheme(piece) {
+    var side = piece.charAt(0) === 'w' ? currentSkin.white : currentSkin.black;
+    var shape = SHAPES[piece.charAt(1)];
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
+      '<g fill="' + side.fill + '" stroke="' + side.stroke + '" stroke-width="3" stroke-linejoin="round">' +
+      BASE + shape.body + '</g>' +
+      '<g fill="none" color="' + side.detail + '" stroke="' + side.detail + '" ' +
+      'stroke-width="1.6" stroke-linecap="round">' + BASE_DETAIL + shape.detail + '</g></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+
+  var currentSkinName = "klassik";
+  document.documentElement.style.setProperty("--light", currentSkin.light);
+  document.documentElement.style.setProperty("--dark", currentSkin.dark);
+
+  // ===== HOLAT =====
+  var mode = 'blitz';
+  var me = null, G = null;          // G = joriy oyin
+  var chess = new Chess();
+  var board = null, selected = null;
+  var lastTurnForAlert = null;
+  var searchTimer = null, tickTimer = null;
+
+  var REASONS = {
+    checkmate: 'Mat', timeout: 'Vaqt tugadi', resign: 'Taslim boʻlindi', abandon: 'Raqib oʻyinni tark etdi',
+    stalemate: 'Pat (yurish yoʻq)', insufficient: 'Dona yetarli emas', repetition: 'Uch marta takrorlandi',
+    fifty: '50 yurish qoidasi', aborted: 'Oʻyin bekor qilindi (reytingsiz)'
+  };
+
+  // ===== ULANISH =====
+  var params = new URLSearchParams(location.search);
+  var auth = {};
+  if (tg && tg.initData) auth.initData = tg.initData;
+  else if (params.get('dev')) auth.dev = params.get('dev');     // faqat kompyuterda sinash (server DEV=1 boʻlsa)
+  var socket = io({ auth: auth });
+
+  socket.on('connect', function () { $('#conn').text(''); });
+  socket.on('connect_error', function (e) { $('#conn').text(e.message === 'auth' ? 'Kirish xatosi: ilovani Telegram ichidan oching.' : 'Ulanib boʻlmadi...'); });
+  socket.on('disconnect', function () { $('#conn').text('Aloqa uzildi, qayta ulanmoqda...'); if (G) setStatus('Aloqa uzildi, qayta ulanmoqda...'); });
+  socket.on('replaced', function () { $('#conn').text('Ilova boshqa oynada ochildi.'); });
+  socket.on('me', function (u) { me = u; renderMe(); });
+
+  function show(id) { $('.screen').removeClass('on'); $('#' + id).addClass('on'); }
+  function mmss(ms) { ms = Math.max(0, ms); var s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function esc(s) { return $('<div>').text(s).html(); }
+
+  // ===== MENYU =====
+  function renderMe() {
+    if (!me) return;
+    $('#me-name').text(me.name);
+    $('#me-record').text(me.wins + ' g · ' + me.draws + ' d · ' + me.losses + ' m');
+    $('#r-blitz').text(me.rating.blitz);
+    $('#r-rapid').text(me.rating.rapid);
+  }
+  $('#m-blitz, #m-rapid').on('click', function () {
+    mode = this.id === 'm-blitz' ? 'blitz' : 'rapid';
+    $('#m-blitz').toggleClass('on', mode === 'blitz');
+    $('#m-rapid').toggleClass('on', mode === 'rapid');
+  });
+  $('#btn-find').on('click', function () { socket.emit('find', { mode: mode }); });
+  $('#btn-bot').on('click', function () { socket.emit('bot', { mode: mode, level: $('#bot-level').val() }); });
+  $('#btn-bot2').on('click', function () { socket.emit('bot', { mode: mode, level: $('#bot-level2').val() }); });
+  $('#btn-cancel').on('click', function () { socket.emit('cancel'); stopSearch(); show('s-menu'); });
+
+  $('#btn-top').on('click', function () {
+    $('#top-title').text('Reyting: ' + (mode === 'blitz' ? 'Blitz 3+2' : 'Rapid 10+0'));
+    $('#top-table').html('<tr><td class="muted">Yuklanmoqda...</td></tr>');
+    $('#m-top').addClass('on');
+    $.getJSON('/api/leaderboard', { mode: mode }, function (rows) {
+      if (!rows.length) { $('#top-table').html('<tr><td class="muted">Hali hech kim oʻynamagan</td></tr>'); return; }
+      var h = '<tr class="muted"><th>#</th><th>Ism</th><th>Reyting</th><th>Oʻyin</th></tr>';
+      rows.forEach(function (r, i) { h += '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td><b>' + r.rating + '</b></td><td>' + r.games + '</td></tr>'; });
+      $('#top-table').html(h);
+    });
+  });
+  $('#btn-top-close').on('click', function () { $('#m-top').removeClass('on'); });
+
+  // ===== QIDIRUV =====
+  function stopSearch() { clearInterval(searchTimer); searchTimer = null; $('#bot-offer').hide(); }
+  socket.on('searching', function (d) {
+    show('s-search');
+    $('#bot-level2').val($('#bot-level').val());
+    $('#search-title').text('Raqib qidirilmoqda... (' + (d.mode === 'blitz' ? 'Blitz 3+2' : 'Rapid 10+0') + ')');
+    var t0 = Date.now();
+    $('#bot-offer').hide();
+    clearInterval(searchTimer);
+    searchTimer = setInterval(function () {
+      var el = Date.now() - t0;
+      $('#search-time').text(Math.floor(el / 1000) + ' s');
+      if (el >= d.botAfterMs) $('#bot-offer').show();
+    }, 500);
+  });
+
+  // ===== TAXTA =====
+  function sqEl(sq) { return $('#board .square-' + sq); }
+  function clearMarks() { $('#board .square-55d63').removeClass('sel-sq hint-sq capture-sq'); }
+
+  function makeBoard(orientation) {
+    if (board) board.destroy();
+    board = Chessboard('board', { draggable: false, position: chess.fen(), orientation: orientation, pieceTheme: pieceTheme });
+  }
+
+  function markLast() {
+    $('#board .square-55d63').removeClass('last-sq');
+    if (G && G.lastMove) { sqEl(G.lastMove.from).addClass('last-sq'); sqEl(G.lastMove.to).addClass('last-sq'); }
+  }
+  function markCheck() {
+    $('#board .square-55d63').removeClass('check-sq');
+    if (!chess.in_check()) return;
+    var rows = chess.board();
+    for (var r = 0; r < 8; r++) for (var c = 0; c < 8; c++) {
+      var p = rows[r][c];
+      if (p && p.type === 'k' && p.color === chess.turn()) sqEl('abcdefgh'.charAt(c) + (8 - r)).addClass('check-sq');
+    }
+  }
+
+  var alertTimer = null;
+  function showAlert(text) {
+    $('#alert').text(text).addClass('show');
+    clearTimeout(alertTimer);
+    alertTimer = setTimeout(function () { $('#alert').removeClass('show'); }, 2200);
+    try { tg.HapticFeedback.notificationOccurred('warning'); } catch (e) {}
+  }
+  function setStatus(t) { $('#status').text(t); }
+
+  function refresh() {
+    board.position(chess.fen(), false);
+    clearMarks(); selected = null;
+    markLast(); markCheck();
+    if (G.over) { setStatus('Oʻyin tugadi'); return; }
+    var myTurn = chess.turn() === G.color;
+    var t = myTurn ? 'Sizning yurishingiz' : 'Raqib oʻylayapti...';
+    if (chess.in_check()) {
+      t += myTurn ? ' — shohingiz hujumda!' : ' — shoh berdingiz!';
+      if (!chess.in_checkmate() && lastTurnForAlert !== chess.fen()) showAlert(myTurn ? '⚠️ Shoh! Shohingiz hujumda' : '♚ Siz shoh berdingiz!');
+    }
+    lastTurnForAlert = chess.fen();
+    setStatus(t);
+  }
+
+  // Bosib yurish
+  function showMoves(sq) {
+    clearMarks(); selected = sq; sqEl(sq).addClass('sel-sq');
+    chess.moves({ square: sq, verbose: true }).forEach(function (m) {
+      sqEl(m.to).addClass(m.captured || m.flags.indexOf('e') > -1 ? 'capture-sq' : 'hint-sq');
+    });
+  }
+  $('#board').on('click', '.square-55d63', function () {
+    if (!G || G.over || chess.turn() !== G.color) return;
+    var sq = $(this).attr('data-square');
+    if (selected) {
+      var ok = chess.moves({ square: selected, verbose: true }).some(function (m) { return m.to === sq; });
+      if (ok) {
+        var from = selected;
+        var mv = chess.move({ from: from, to: sq, promotion: 'q' });      // darrov koʻrsatamiz
+        G.lastMove = { from: mv.from, to: mv.to };
+        G.turn = chess.turn(); G.turnAt = Date.now();
+        socket.emit('move', { from: from, to: sq, promotion: 'q' });
+        refresh();
+        return;
+      }
+    }
+    var p = chess.get(sq);
+    if (p && p.color === G.color && sq !== selected) showMoves(sq);
+    else { selected = null; clearMarks(); }
+  });
+
+  // ===== SOAT =====
+  function tick() {
+    if (!G) return;
+    var now = Date.now(), c = { w: G.clocks.w, b: G.clocks.b };
+    if (!G.over) c[G.turn] -= now - G.turnAt;
+    var mine = G.color, opp = mine === 'w' ? 'b' : 'w';
+    setClock('#my-clock', c[mine], !G.over && G.turn === mine);
+    setClock('#opp-clock', c[opp], !G.over && G.turn === opp);
+  }
+  function setClock(sel, ms, running) {
+    $(sel).text(mmss(ms)).toggleClass('run', running && ms >= 20000).toggleClass('low', running && ms < 20000);
+  }
+
+  // ===== OYIN HODISALARI =====
+  socket.on('game_start', function (p) {
+    stopSearch();
+    G = { id: p.gameId, color: p.color, turn: p.turn, clocks: p.clocks, turnAt: Date.now(), lastMove: p.lastMove, over: false,
+          mode: p.mode, opp: p.opponent, weight: p.weight };
+    chess = new Chess(); chess.load(p.fen);
+    lastTurnForAlert = null;
+    $('#m-over').removeClass('on');
+    $('#opp-name').text((p.opponent.bot ? '🤖 ' : '') + p.opponent.name + ' (' + p.opponent.rating + ')');
+    $('#my-name').text((me ? me.name : 'Siz') + ' (' + p.myRating + ')');
+    show('s-game');
+    makeBoard(p.color === 'w' ? 'white' : 'black');
+    refresh();
+    clearInterval(tickTimer); tickTimer = setInterval(tick, 200); tick();
+  });
+
+  function syncState(s) {
+    if (!G || s.gameId !== G.id) return;
+    chess.load(s.fen);
+    G.turn = s.turn; G.clocks = s.clocks; G.turnAt = Date.now(); G.lastMove = s.lastMove;
+    refresh(); tick();
+  }
+  socket.on('state', syncState);
+  socket.on('resync', syncState);
+
+  socket.on('opp_status', function (d) {
+    if (!G || G.over) return;
+    if (d.online) setStatus(chess.turn() === G.color ? 'Sizning yurishingiz' : 'Raqib oʻylayapti...');
+    else setStatus('Raqib aloqasi uzildi, 30 soniya kutamiz...');
+  });
+
+  socket.on('game_over', function (d) {
+    if (!G || d.gameId !== G.id) return;
+    G.over = true; tick();
+    chess.load(d.fen); refresh();
+    var title = d.winner === 'd' ? '🤝 Durang' : (d.winner === G.color ? '🎉 Siz gʻalaba qildingiz!' : 'Yutqazdingiz');
+    if (d.reason === 'aborted') title = 'Oʻyin bekor qilindi';
+    $('#over-title').text(title);
+    $('#over-reason').text(REASONS[d.reason] || d.reason);
+    if (d.reason === 'aborted') { $('#over-rating').text(''); $('#over-note').text('Reyting oʻzgarmadi'); }
+    else {
+      var ch = d.change;
+      $('#over-rating').html('Reyting: ' + d.newRating + ' <span class="' + (ch > 0 ? 'plus' : ch < 0 ? 'minus' : '') + '">(' + (ch > 0 ? '+' : '') + ch + ')</span>');
+      $('#over-note').text(G.opp.bot ? 'Botga qarshi oʻyinda reyting 30% ta\'sir qiladi' : '');
+    }
+    setTimeout(function () { $('#m-over').addClass('on'); }, 600);
+    try { tg.HapticFeedback.notificationOccurred(d.winner === G.color ? 'success' : 'error'); } catch (e) {}
+  });
+
+  $('#btn-resign').on('click', function () {
+    if (!G || G.over) return;
+    if (confirm('Taslim boʻlasizmi?')) socket.emit('resign');
+  });
+  $('#btn-home').on('click', function () { $('#m-over').removeClass('on'); G = null; clearInterval(tickTimer); show('s-menu'); });
+  $('#btn-again').on('click', function () {
+    var m = G && G.mode, bot = G && G.opp.bot;
+    $('#m-over').removeClass('on'); G = null; clearInterval(tickTimer);
+    if (!m) { show('s-menu'); return; }
+    mode = m; $('#m-blitz').toggleClass('on', m === 'blitz'); $('#m-rapid').toggleClass('on', m === 'rapid');
+    if (bot) socket.emit('bot', { mode: m, level: $('#bot-level').val() });
+    else socket.emit('find', { mode: m });
+  });
+</script>
+</body>
+</html>
