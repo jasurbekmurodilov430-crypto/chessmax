@@ -70,6 +70,9 @@ function getUser(id, name, extra) {
   }
   // eski foydalanuvchilarda yoʻq maydonlar
   if (!u.history) { u.history = []; changed = true; }
+  if (!u.skins) { u.skins = []; changed = true; }
+  if (!u.equipped) { u.equipped = {}; changed = true; }
+  if (!u.payments) { u.payments = []; changed = true; }
   if (!u.pid) { u.pid = makePid(id); changed = true; }
   if (extra) {
     const photo = cleanPhoto(extra.photo), username = cleanUsername(extra.username);
@@ -104,6 +107,18 @@ function profileOf(u, withHistory) {
   return p;
 }
 
+// Toʻlovlar: bir xil toʻlov ikki marta hisoblanmasligi uchun Telegram charge id si saqlanadi
+function findPayment(chargeId) {
+  chargeId = String(chargeId || '');
+  if (!chargeId) return null;
+  for (const u of Object.values(users)) {
+    const p = (u.payments || []).find(x => x.id === chargeId);
+    if (p) return { user: u, payment: p };
+  }
+  return null;
+}
+function addPayment(u, rec) { if (!u.payments) u.payments = []; u.payments.push(rec); }
+
 function getByPid(pid) {
   pid = String(pid || '');
   return Object.values(users).find(u => u.pid === pid) || null;
@@ -117,4 +132,4 @@ function top(mode, n) {
     .map(u => ({ pid: u.pid || makePid(u.id), name: u.name, rating: u.rating[mode], games: u.games[mode] }));
 }
 
-module.exports = { getUser, save, top, flush, addHistory, profileOf, getByPid };
+module.exports = { getUser, save, top, flush, addHistory, profileOf, getByPid, findPayment, addPayment };
