@@ -76,6 +76,24 @@
   .hist .mid { flex: 1; min-width: 0; }
   .hist .mid div:first-child { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #top-table tr.clk { cursor: pointer; }
+  #alert.good { background: var(--green); }
+  /* skinlar */
+  #sk-preview { display: flex; justify-content: center; border-radius: 10px; overflow: hidden; max-width: 300px; margin: 0 auto; }
+  #sk-preview .sq { width: 25%; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; }
+  #sk-preview svg { width: 100%; height: 100%; }
+  #sk-tabs { margin: 10px 0; }
+  .sk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .skc { background: var(--card); border-radius: 14px; padding: 10px; box-shadow: 0 1px 3px rgba(0,0,0,.08); border: 2px solid transparent; cursor: pointer; }
+  .skc.eq { border-color: var(--green); }
+  .skc .pv { display: flex; border-radius: 8px; overflow: hidden; height: 64px; }
+  .skc .pv > * { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .skc .pv svg { width: 100%; height: 100%; }
+  .skc .nm3 { font-weight: 600; margin: 8px 0 4px; font-size: 14px; min-height: 18px; }
+  .skc .st { font-size: 13px; border-radius: 8px; padding: 6px 4px; }
+  .skc .st.own { background: #eef7f0; color: var(--green); font-weight: 600; }
+  .skc .st.lock { background: #f4f4f6; color: var(--muted); }
+  .skc .st.star { background: #fff4cf; color: #8a6508; font-weight: 700; }
+  .skc.locked .pv { opacity: .55; }
 </style>
 </head>
 <body>
@@ -106,9 +124,24 @@
     </select>
     <button id="btn-bot" class="sec">Botga qarshi oʻynash</button>
   </div>
+  <button id="btn-skins" class="sec">🎨 Skinlar</button>
   <button id="btn-profile" class="sec">👤 Mening profilim</button>
   <button id="btn-top" class="sec">🏆 Reyting jadvali</button>
   <div id="conn" class="muted" style="margin-top:10px"></div>
+</div>
+
+<!-- SKINLAR -->
+<div id="s-skins" class="screen">
+  <h2>🎨 Skinlar</h2>
+  <div class="card">
+    <div id="sk-preview"></div>
+    <div class="muted" id="sk-prog" style="margin-top:8px"></div>
+  </div>
+  <div class="seg" id="sk-tabs">
+    <button data-t="board" class="on">Taxta</button><button data-t="set">Donalar</button><button data-t="acc">Aksessuar</button>
+  </div>
+  <div class="sk-grid" id="sk-grid"></div>
+  <button id="btn-sk-back" class="sec" style="margin-top:12px">‹ Orqaga</button>
 </div>
 
 <!-- PROFIL -->
@@ -191,16 +224,36 @@
   var tg = window.Telegram && Telegram.WebApp;
   try { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) {}
 
-  // ===== SKINLAR =====
-  // Yangi skin qoʻshish uchun shu roʻyxatga yana bitta blok yozing.
-  var SKINS = {
-    klassik: {
-      light: '#f0d9b5', dark: '#b58863',
-      white: { fill: '#ffffff', stroke: '#1c1c1c', detail: '#1c1c1c' },
-      black: { fill: '#1c1c1c', stroke: '#1c1c1c', detail: '#8a8a8a' }
-    }
+  // ===== SKINLAR: RANGLAR =====
+  // Katalog (nomi, narxi, ochilish sharti) serverda. Bu yerda faqat koʻrinishi, id boʻyicha.
+  var BOARD_ART = {
+    board_klassik:  { light: '#f0d9b5', dark: '#b58863' },
+    board_yashil:   { light: '#eeeed2', dark: '#769656' },
+    board_kok:      { light: '#dee3e6', dark: '#8ca2ad' },
+    board_marmar:   { light: '#ebe9e4', dark: '#8e98a6' },
+    board_binafsha: { light: '#eadff5', dark: '#9170b8' },
+    board_qum:      { light: '#f7e6bd', dark: '#d49f55' },
+    board_muz:      { light: '#eaf6fd', dark: '#7fb4d6' },
+    board_neon:     { light: '#2b2b52', dark: '#15152e' },
+    board_oltin:    { light: '#fff0c2', dark: '#c9a227' }
   };
-  var currentSkin = SKINS.klassik;
+  var SET_ART = {
+    set_klassik: { white: { fill: '#ffffff', stroke: '#1c1c1c', detail: '#1c1c1c' }, black: { fill: '#1c1c1c', stroke: '#1c1c1c', detail: '#8a8a8a' } },
+    set_yogoch:  { white: { fill: '#f1dcb4', stroke: '#5a3b1c', detail: '#5a3b1c' }, black: { fill: '#6a4222', stroke: '#2b1a0b', detail: '#d9b98a' } },
+    set_jang:    { white: { fill: '#ff7b7b', stroke: '#7a1f1f', detail: '#7a1f1f' }, black: { fill: '#4a8df0', stroke: '#10346b', detail: '#10346b' } },
+    set_muz:     { white: { fill: '#effaff', stroke: '#3d93b8', detail: '#3d93b8' }, black: { fill: '#2f78a3', stroke: '#0f405c', detail: '#bfe6f7' } },
+    set_kumush:  { white: { fill: '#e3e8ef', stroke: '#58627a', detail: '#58627a' }, black: { fill: '#d9ab2b', stroke: '#6b4f06', detail: '#6b4f06' } },
+    set_neon:    { white: { fill: '#ffffff', stroke: '#ff2bd6', detail: '#ff2bd6', glow: true }, black: { fill: '#0d0d1f', stroke: '#00f0ff', detail: '#00f0ff', glow: true } }
+  };
+  var SCARF_ART = {
+    acc_sharf_qizil:  { c: '#e53935', d: '#8e1b18' },
+    acc_sharf_yashil: { c: '#2e9e4f', d: '#17582b' },
+    acc_sharf_kok:    { c: '#2f6fe0', d: '#143d85' },
+    acc_sharf_sariq:  { c: '#f6c21c', d: '#9b7406' },
+    acc_sharf_pushti: { c: '#ff6fae', d: '#a62b66' },
+    acc_sharf_kamalak:{ c: 'rainbow', d: '#444444' }
+  };
+  var DEFAULT_SKIN = { board: 'board_klassik', set: 'set_klassik', acc: 'acc_yoq' };
 
   // ===== DONALAR (klassik siluet uslubi, 100x100 maydonda) =====
   // Pogʻonali poydevor (hamma donada bir xil)
@@ -255,20 +308,98 @@
     }
   };
 
-  function pieceTheme(piece) {
-    var side = piece.charAt(0) === 'w' ? currentSkin.white : currentSkin.black;
-    var shape = SHAPES[piece.charAt(1)];
-    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
-      '<g fill="' + side.fill + '" stroke="' + side.stroke + '" stroke-width="3" stroke-linejoin="round">' +
-      BASE + shape.body + '</g>' +
-      '<g fill="none" color="' + side.detail + '" stroke="' + side.detail + '" ' +
-      'stroke-width="1.6" stroke-linecap="round">' + BASE_DETAIL + shape.detail + '</g></svg>';
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  // ===== SKINLAR: CHIZISH =====
+  // Aksessuar joylashuvi har bir dona uchun: qalpoq (x, taglik y, kattalik, burilish) va sharf (taglik y, markaz x, yarim kenglik)
+  var HAT_AT = {
+    P: { x: 50, y: 27, s: 0.95, r: 0 },  R: { x: 50, y: 24, s: 1.15, r: 0 },  N: { x: 50, y: 13, s: 0.85, r: 14 },
+    B: { x: 50, y: 18, s: 0.9, r: 0 },   Q: { x: 50, y: 15, s: 1.05, r: 0 },  K: { x: 50, y: 22, s: 1.0, r: 0 }
+  };
+  var SCARF_AT = {
+    P: { y: 47, x: 50, hw: 12 }, R: { y: 43, x: 50, hw: 13 }, N: { y: 57, x: 48, hw: 16 },
+    B: { y: 49, x: 50, hw: 12 }, Q: { y: 47, x: 50, hw: 13 }, K: { y: 47, x: 50, hw: 13 }
+  };
+
+  function accessorySvg(acc, type, uid) {
+    var out = { defs: '', body: '' };
+    if (!acc || acc === 'acc_yoq') return out;
+    if (SCARF_ART[acc]) {
+      var a = SCARF_AT[type], sc = SCARF_ART[acc], fill = sc.c;
+      if (sc.c === 'rainbow') {
+        out.defs = '<linearGradient id="' + uid + 'r" x1="0" y1="0" x2="1" y2="0">' +
+          ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'].map(function (c, i) {
+            return '<stop offset="' + (i / 5) + '" stop-color="' + c + '"/>'; }).join('') + '</linearGradient>';
+        fill = 'url(#' + uid + 'r)';
+      }
+      var tx = a.x + a.hw - 10;
+      out.body = '<g fill="' + fill + '" stroke="' + sc.d + '" stroke-width="1.6" stroke-linejoin="round">' +
+        '<path d="M' + tx + ' ' + (a.y + 5) + ' v13 q0 3.5 3.5 3.5 h3.5 q3.5 0 3.5 -3.5 v-13 Z"/>' +
+        '<rect x="' + (a.x - a.hw) + '" y="' + a.y + '" width="' + (a.hw * 2) + '" height="8" rx="4"/></g>' +
+        '<g stroke="' + sc.d + '" stroke-width="1.2" stroke-linecap="round" opacity=".7">' +
+        '<path d="M' + (tx + 2) + ' ' + (a.y + 14) + ' h8"/><path d="M' + (tx + 2) + ' ' + (a.y + 18) + ' h8"/></g>';
+      return out;
+    }
+    var h = HAT_AT[type];
+    var open = '<g transform="translate(' + h.x + ' ' + h.y + ') rotate(' + h.r + ') scale(' + h.s + ')" stroke-linejoin="round">';
+    if (acc === 'acc_qorbobo') {
+      out.body = open +
+        '<path d="M-13 0 C-13 -14 -4 -26 10 -26 C14 -26 17 -23 18 -19 C14 -20 12 -12 13 0 Z" fill="#d62828" stroke="#7a0f0f" stroke-width="1.6"/>' +
+        '<rect x="-15" y="-5" width="30" height="7" rx="3.5" fill="#fff" stroke="#b8b8b8" stroke-width="1.1"/>' +
+        '<circle cx="18" cy="-19" r="4.2" fill="#fff" stroke="#b8b8b8" stroke-width="1.1"/></g>';
+    } else if (acc === 'acc_bayram') {
+      out.body = open +
+        '<path d="M-11 0 L0 -31 L11 0 Z" fill="#7c4dff" stroke="#3b1f9e" stroke-width="1.6"/>' +
+        '<circle cx="-3" cy="-9" r="2" fill="#ffd54f"/><circle cx="3" cy="-16" r="2" fill="#ffd54f"/><circle cx="-1" cy="-22" r="1.6" fill="#ff80ab"/>' +
+        '<rect x="-12" y="-3" width="24" height="4" rx="2" fill="#ff80ab" stroke="#3b1f9e" stroke-width="1.1"/>' +
+        '<circle cx="0" cy="-32" r="3.2" fill="#ffd54f" stroke="#8a6508" stroke-width="1"/></g>';
+    } else if (acc === 'acc_toj') {
+      out.body = open +
+        '<path d="M-13 0 L-14 -14 L-7 -7 L0 -17 L7 -7 L14 -14 L13 0 Z" fill="#f6c945" stroke="#8a6508" stroke-width="1.6"/>' +
+        '<circle cx="-14" cy="-15" r="2.2" fill="#f6c945" stroke="#8a6508" stroke-width="1"/><circle cx="0" cy="-18" r="2.2" fill="#f6c945" stroke="#8a6508" stroke-width="1"/>' +
+        '<circle cx="14" cy="-15" r="2.2" fill="#f6c945" stroke="#8a6508" stroke-width="1"/>' +
+        '<circle cx="0" cy="-6" r="2.4" fill="#e53935" stroke="#7a0f0f" stroke-width="1"/></g>';
+    } else if (acc === 'acc_nur') {
+      out.body = open + '<g transform="translate(0 -8)">' +
+        '<ellipse cx="0" cy="-6" rx="13" ry="4" fill="none" stroke="#fff3b0" stroke-width="5" opacity=".6"/>' +
+        '<ellipse cx="0" cy="-6" rx="13" ry="4" fill="none" stroke="#f2b705" stroke-width="2.6"/></g></g>';
+    }
+    return out;
   }
 
-  var currentSkinName = "klassik";
-  document.documentElement.style.setProperty("--light", currentSkin.light);
-  document.documentElement.style.setProperty("--dark", currentSkin.dark);
+  var gradSeq = 0;
+  function pieceSvg(code, skin) {
+    var color = code.charAt(0), type = code.charAt(1);
+    var set = SET_ART[skin.set] || SET_ART.set_klassik;
+    var side = color === 'w' ? set.white : set.black;
+    var shape = SHAPES[type];
+    var uid = 'k' + (++gradSeq);
+    var acc = accessorySvg(skin.acc, type, uid);
+    var glowDef = side.glow ? '<filter id="' + uid + 'f" x="-30%" y="-30%" width="160%" height="160%">' +
+      '<feGaussianBlur stdDeviation="2.4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' : '';
+    // Qalpoq/toj/halqa tepaga chiqib ketmasligi uchun donani poydevor atrofida biroz kichraytiramiz (sharfda kerak emas)
+    var hat = skin.acc && skin.acc !== 'acc_yoq' && !SCARF_ART[skin.acc];
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>' + glowDef + acc.defs + '</defs>' +
+      (hat ? '<g transform="translate(50 92) scale(0.85) translate(-50 -92)">' : '') +
+      '<g' + (side.glow ? ' filter="url(#' + uid + 'f)"' : '') + '>' +
+      '<g fill="' + side.fill + '" stroke="' + side.stroke + '" stroke-width="3" stroke-linejoin="round">' + BASE + shape.body + '</g>' +
+      '<g fill="none" color="' + side.detail + '" stroke="' + side.detail + '" stroke-width="1.6" stroke-linecap="round">' +
+      BASE_DETAIL + shape.detail + '</g></g>' + acc.body + (hat ? '</g>' : '') + '</svg>';
+  }
+
+  // Kimning donasi boʻlsa, oʻshaning skini: oʻz donalarim meniki, raqibniki raqibning tanlovi
+  var curSkin = Object.assign({}, DEFAULT_SKIN);    // mening tanlovim
+  function skinForColor(c) {
+    if (G && G.skins) return c === G.color ? G.skins.me : G.skins.opp;
+    return curSkin;
+  }
+  function pieceTheme(piece) {
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pieceSvg(piece, skinForColor(piece.charAt(0))));
+  }
+  function applyBoardCss(id) {
+    var b = BOARD_ART[id] || BOARD_ART.board_klassik;
+    document.documentElement.style.setProperty('--light', b.light);
+    document.documentElement.style.setProperty('--dark', b.dark);
+  }
+  applyBoardCss(curSkin.board);
 
   // ===== HOLAT =====
   var mode = 'blitz';
@@ -295,7 +426,7 @@
   socket.on('connect_error', function (e) { $('#conn').text(e.message === 'auth' ? 'Kirish xatosi: ilovani Telegram ichidan oching.' : 'Ulanib boʻlmadi...'); });
   socket.on('disconnect', function () { $('#conn').text('Aloqa uzildi, qayta ulanmoqda...'); if (G) setStatus('Aloqa uzildi, qayta ulanmoqda...'); });
   socket.on('replaced', function () { $('#conn').text('Ilova boshqa oynada ochildi.'); });
-  socket.on('me', function (u) { me = u; renderMe(); });
+  socket.on('me', function (u) { me = u; renderMe(); if (!G && u.equipped) { curSkin = u.equipped; applyBoardCss(curSkin.board); } });
 
   function show(id) { $('.screen').removeClass('on'); $('#' + id).addClass('on'); }
   function mmss(ms) { ms = Math.max(0, ms); var s = Math.ceil(ms / 1000); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
@@ -346,6 +477,125 @@
   });
   $('#top-table').on('click', 'tr.clk', function () { openProfile($(this).attr('data-pid')); });
   $('#btn-top-close').on('click', function () { $('#m-top').removeClass('on'); });
+
+  // ===== SKINLAR EKRANI =====
+  var SK = null, skTab = 'board';
+  var ERR = { disabled: 'Sotuv hali yoqilmagan', owned: 'Bu skin sizda bor', slow: 'Biroz kuting', telegram: 'Telegram xatosi, keyinroq urinib koʻring', bad_skin: 'Bu skin sotilmaydi' };
+
+  function skinName(id) { var s = SK && SK.catalog.filter(function (x) { return x.id === id; })[0]; return s ? s.name : id; }
+
+  function ruleText(s) {
+    var p = SK.progress, r = s.rule;
+    if (r.t === 'rating') return '🔒 Reyting ' + r.v + ' (sizda ' + p.rating + ')';
+    if (r.t === 'games') return '🔒 ' + r.v + ' oʻyin (sizda ' + p.games + ')';
+    if (r.t === 'wins') return '🔒 ' + r.v + ' gʻalaba (sizda ' + p.wins + ')';
+    return '';
+  }
+
+  // Kartochka uchun kichik koʻrinish
+  function previewHtml(s) {
+    var mine = SK ? SK.equipped : curSkin;
+    if (s.type === 'board') {
+      var b = BOARD_ART[s.id] || BOARD_ART.board_klassik;
+      return '<div style="background:' + b.light + '"></div><div style="background:' + b.dark + '"></div><div style="background:' + b.light + '"></div><div style="background:' + b.dark + '"></div>';
+    }
+    var bd = BOARD_ART[mine.board] || BOARD_ART.board_klassik;
+    var skinA = s.type === 'set' ? { set: s.id, acc: 'acc_yoq' } : { set: mine.set, acc: s.id };
+    var pcs = s.type === 'set' ? ['wK', 'bN'] : ['wK', 'wP'];
+    return pcs.map(function (c, i) {
+      return '<div style="background:' + (i % 2 ? bd.dark : bd.light) + '">' + pieceSvg(c, skinA) + '</div>';
+    }).join('');
+  }
+
+  function renderSkinPreview() {
+    var e = SK.equipped, bd = BOARD_ART[e.board] || BOARD_ART.board_klassik;
+    var pcs = ['wK', 'bQ', 'wN', 'bP'];
+    $('#sk-preview').html(pcs.map(function (c, i) {
+      return '<div class="sq" style="background:' + (i % 2 ? bd.dark : bd.light) + '">' + pieceSvg(c, e) + '</div>';
+    }).join(''));
+    var p = SK.progress;
+    $('#sk-prog').text('Reytingingiz: ' + p.rating + ' · Oʻyin: ' + p.games + ' · Gʻalaba: ' + p.wins);
+  }
+
+  function renderSkinGrid() {
+    var $g = $('#sk-grid').empty();
+    SK.catalog.filter(function (s) { return s.type === skTab; }).forEach(function (s) {
+      var owned = SK.owned.indexOf(s.id) > -1, eq = SK.equipped[s.type] === s.id;
+      var $c = $('<div class="skc">').toggleClass('eq', eq).toggleClass('locked', !owned).attr('data-id', s.id);
+      $c.append($('<div class="pv">').html(previewHtml(s)));
+      $c.append($('<div class="nm3">').text(s.name));
+      var $st = $('<div class="st">');
+      if (eq) $st.addClass('own').text('✓ Tanlangan');
+      else if (owned) $st.addClass('own').text('Tanlash');
+      else if (s.rule.t === 'stars') $st.addClass('star').text('⭐ ' + s.rule.v);
+      else $st.addClass('lock').text(ruleText(s));
+      $c.append($st);
+      $g.append($c);
+    });
+  }
+
+  function renderSkins() { renderSkinPreview(); renderSkinGrid(); }
+
+  function loadSkins(cb) {
+    socket.emit('skins', {}, function (r) {
+      SK = r;
+      curSkin = r.equipped; applyBoardCss(curSkin.board);
+      if (cb) cb();
+    });
+  }
+  function openSkins() { show('s-skins'); loadSkins(renderSkins); }
+
+  function equipSkin(s) {
+    var d = {}; d[s.type] = s.id;
+    socket.emit('equip', d, function (r) {
+      if (!r || !r.ok) { showAlert('Bu skin hali ochilmagan'); return; }
+      SK.equipped = r.equipped; curSkin = r.equipped; applyBoardCss(curSkin.board);
+      if (me) me.equipped = r.equipped;
+      renderSkins();
+    });
+  }
+
+  function buySkin(s) {
+    if (!SK.starsEnabled) { showAlert('Sotuv tez orada ochiladi'); return; }
+    if (!(tg && tg.openInvoice)) { showAlert('Sotib olish uchun ilovani Telegram ichida oching'); return; }
+    var msg = '«' + s.name + '» skinini ⭐ ' + s.rule.v + ' ga sotib olasizmi?';
+    var go = function () {
+      socket.emit('buy', { skin: s.id }, function (r) {
+        if (!r || !r.ok) { showAlert(ERR[r && r.error] || 'Xatolik yuz berdi'); return; }
+        tg.openInvoice(r.url, function (status) {
+          if (status === 'failed') showAlert('Toʻlov amalga oshmadi');
+          else if (status === 'paid') showAlert('✅ Toʻlov qabul qilindi', true);
+        });
+      });
+    };
+    if (tg.showConfirm) tg.showConfirm(msg, function (yes) { if (yes) go(); });
+    else if (confirm(msg)) go();
+  }
+
+  $('#sk-grid').on('click', '.skc', function () {
+    var id = $(this).attr('data-id');
+    var s = SK.catalog.filter(function (x) { return x.id === id; })[0];
+    if (!s) return;
+    if (SK.owned.indexOf(id) > -1) { if (SK.equipped[s.type] !== id) equipSkin(s); }
+    else if (s.rule.t === 'stars') buySkin(s);
+    else showAlert(ruleText(s).replace('🔒 ', 'Ochish uchun: '));
+  });
+  $('#sk-tabs').on('click', 'button', function () {
+    skTab = $(this).attr('data-t');
+    $('#sk-tabs button').removeClass('on'); $(this).addClass('on');
+    renderSkinGrid();
+  });
+  $('#btn-skins').on('click', openSkins);
+  $('#btn-sk-back').on('click', function () { show('s-menu'); });
+
+  // Server xabarlari: toʻlov tasdiqlandi / yangi skin ochildi
+  socket.on('skin_granted', function (d) {
+    showAlert('🎁 Yangi skin: ' + d.name, true);
+    if ($('#s-skins').hasClass('on')) loadSkins(renderSkins);
+  });
+  socket.on('skins_unlocked', function (list) {
+    showAlert('🎁 Yangi skin ochildi: ' + list.map(function (s) { return s.name; }).join(', '), true);
+  });
 
   // ===== PROFIL =====
   var MODE_LABEL = { blitz: 'Blitz', rapid: 'Rapid' };
@@ -434,11 +684,11 @@
   }
 
   var alertTimer = null;
-  function showAlert(text) {
-    $('#alert').text(text).addClass('show');
+  function showAlert(text, good) {
+    $('#alert').text(text).toggleClass('good', !!good).addClass('show');
     clearTimeout(alertTimer);
     alertTimer = setTimeout(function () { $('#alert').removeClass('show'); }, 2200);
-    try { tg.HapticFeedback.notificationOccurred('warning'); } catch (e) {}
+    try { tg.HapticFeedback.notificationOccurred(good ? 'success' : 'warning'); } catch (e) {}
   }
   function setStatus(t) { $('#status').text(t); }
 
@@ -503,6 +753,8 @@
     G = { id: p.gameId, color: p.color, turn: p.turn, clocks: p.clocks, turnAt: Date.now(), lastMove: p.lastMove, over: false,
           mode: p.mode, opp: p.opponent, weight: p.weight };
     chess = new Chess(); chess.load(p.fen);
+    G.skins = p.skins || { me: curSkin, opp: DEFAULT_SKIN };
+    applyBoardCss(G.skins.me.board);
     lastTurnForAlert = null;
     $('#m-over').removeClass('on');
     $('#opp-name').text((p.opponent.bot ? '🤖 ' : '') + p.opponent.name + ' (' + p.opponent.rating + ')');
@@ -550,7 +802,7 @@
     if (!G || G.over) return;
     if (confirm('Taslim boʻlasizmi?')) socket.emit('resign');
   });
-  $('#btn-home').on('click', function () { $('#m-over').removeClass('on'); G = null; clearInterval(tickTimer); show('s-menu'); });
+  $('#btn-home').on('click', function () { $('#m-over').removeClass('on'); G = null; applyBoardCss(curSkin.board); clearInterval(tickTimer); show('s-menu'); });
   $('#btn-again').on('click', function () {
     var m = G && G.mode, bot = G && G.opp.bot;
     $('#m-over').removeClass('on'); G = null; clearInterval(tickTimer);
