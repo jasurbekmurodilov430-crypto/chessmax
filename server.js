@@ -28,6 +28,40 @@ const BOT_LEVELS = {
   3: { name: 'Qiyin', rating: 1400, skill: 14, time: 800 },
   4: { name: 'Usta', rating: 1800, skill: 20, time: 1500 }
 };
+const BOT_USERNAME_ENV = (process.env.BOT_USERNAME || '').replace(/^@/, '');
+const APP_SHORT_NAME = process.env.APP_SHORT_NAME || '';
+const INVITE_TTL_MS = 10 * 60 * 1000;
+let botUsername = BOT_USERNAME_ENV;
+
+// ---------- Kunlik masala ----------
+let PUZZLES = [];
+try { PUZZLES = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'puzzles.json'), 'utf8')); }
+catch (e) { console.warn('puzzles.json topilmadi: kunlik masala oʻchirilgan'); }
+const dayKey = (t) => new Date((t === undefined ? Date.now() : t) + 5 * 3600e3).toISOString().slice(0, 10);   // Toshkent vaqti
+function puzzleToday() {
+  if (!PUZZLES.length) return null;
+  const days = Math.floor((Date.parse(dayKey() + 'T00:00:00Z') - Date.parse('2026-01-01T00:00:00Z')) / 86400e3);
+  return PUZZLES[((days % PUZZLES.length) + PUZZLES.length) % PUZZLES.length];
+}
+const treeDepth = t => (t ? 1 + Math.max(0, ...Object.values(t).map(treeDepth)) : 0);
+// Foydalanuvchi yurishlari roʻyxati boʻyicha daraxtda yuradi.
+// Qaytaradi: {status:'wrong'} | {status:'ok', reply, done} (reply — raqibning javobi, daraxtdagi eng uzoq qarshilik)
+function puzzleStep(p, moves) {
+  let node = p.tree, reply = null;
+  for (let i = 0; i < moves.length; i++) {
+    if (!node || !Object.prototype.hasOwnProperty.call(node, moves[i])) return { status: 'wrong' };
+    const sub = node[moves[i]];
+    if (sub === null) return { status: 'ok', reply: null, done: true };
+    const keys = Object.keys(sub);
+    reply = keys.sort((a, b) => treeDepth(sub[b]) - treeDepth(sub[a]))[0];
+    if (i < moves.length - 1) {                    // keyingi yurishni daraxt javobi boʻyicha tekshiramiz
+      node = sub[reply];
+      if (node === null) return { status: 'wrong' };
+    } else return { status: 'ok', reply, node: sub[reply], done: false };
+  }
+  return { status: 'wrong' };
+}
+
 const BOT_WEIGHT = 0.3;          // botga qarshi reyting oʻzgarishi 30% ga teng
 const BOT_CAP_GAP = 400;         // oʻyinchi botdan 400+ ball yuqori boʻlsa reyting oʻzgarmaydi
 const RECONNECT_MS = 30000;      // aloqa uzilsa 30 soniya kutiladi
@@ -50,7 +84,9 @@ function verifyInitData(initData) {
   if (age > 86400) return null;
   try {
     const u = JSON.parse(params.get('user'));
-    return u && u.id ? u : null;
+    if (!u || !u.id) return null;
+    u.start_param = String(params.get('start_param') || '');
+    return u;
   } catch (e) { return null; }
 }
 
@@ -117,6 +153,7 @@ const online = new Map();        // userId -> socket
 const activeGame = new Map();    // userId -> game
 const queues = { blitz: [], rapid: [] };
 let gameSeq = 1;
+const invites = new Map();       // kod -> { host, mode, created }
 
 const other = c => (c === 'w' ? 'b' : 'w');
 const humans = g => ['w', 'b'].filter(c => !g.players[c].bot);
@@ -158,13 +195,14 @@ function startPayload(g, color, resumed) {
     myRating: g.players[color].rating,
     opponent: { name: opp.name, rating: opp.rating, bot: !!opp.bot },
     skins: { me: skinOfPlayer(g.players[color]), opp: skinOfPlayer(opp) },
-    weight: opp.bot ? BOT_WEIGHT : 1,
+    weight: g.friendly ? 0 : opp.bot ? BOT_WEIGHT : 1,
+    friendly: !!g.friendly,
     resumed: !!resumed
   });
 }
 
 // ---------- Oʻyin ----------
-function newGame(mode, white, black) {
+function newGame(mode, white, black, opts) {
   const m = MODES[mode];
   const g = {
     id: String(gameSeq++),
@@ -176,6 +214,7 @@ function newGame(mode, white, black) {
     timer: null,
     over: false,
     lastMove: null,
+    friendly: !!(opts && opts.friendly),
     discTimers: {}
   };
   for (const c of humans(g)) {
@@ -253,7 +292,16 @@ function finish(g, winner, reason) {
   // Ikki yurishdan oldin taslim/vaqt/uzilish: reytingsiz bekor qilinadi
   const aborted = g.chess.history().length < 2 && ['resign', 'timeout', 'abandon'].includes(reason);
   const change = { w: 0, b: 0 };
-  if (!aborted) {
+  if (!aborted && g.friendly) {                 // doʻstona oʻyin: reyting va statistikaga taʼsir qilmaydi
+    for (const c of humans(g)) {
+      const o = other(c);
+      const user = db.getUser(g.players[c].id);
+      const r = winner === 'd' ? 'd' : winner === c ? 'w' : 'l';
+      db.addHistory(user, { t: Date.now(), mode: g.mode, color: c, result: r, change: 0, reason, friend: true,
+                            opp: g.players[o].name, oppRating: g.players[o].rating, bot: false });
+    }
+    db.save();
+  } else if (!aborted) {
     const score = {
       w: winner === 'w' ? 1 : winner === 'd' ? 0.5 : 0,
       b: winner === 'b' ? 1 : winner === 'd' ? 0.5 : 0
@@ -374,6 +422,7 @@ io.use((socket, next) => {
   }
   if (!tg) return next(new Error('auth'));
   const name = [tg.first_name, tg.last_name].filter(Boolean).join(' ') || tg.username;
+  socket.data.start = tg.start_param || '';
   socket.data.user = db.getUser(tg.id, name, { photo: tg.photo_url, username: tg.username });
   next();
 });
@@ -469,6 +518,86 @@ io.on('connection', socket => {
     }
   });
 
+  // ----- Kunlik masala -----
+  socket.on('puzzle', (d, cb) => {
+    if (typeof cb !== 'function') return;
+    const p = puzzleToday();
+    if (!p) return cb({ ok: false });
+    const pz = user.puzzle;
+    cb({ ok: true, date: dayKey(), fen: p.fen, n: p.n, solved: pz.last === dayKey(),
+         streak: pz.last === dayKey() || pz.last === dayKey(Date.now() - 86400e3) ? pz.streak : 0, count: pz.solved });
+  });
+
+  socket.on('puzzle_move', (d, cb) => {
+    if (typeof cb !== 'function') return;
+    const p = puzzleToday();
+    const mv = d && Array.isArray(d.moves) ? d.moves.slice(0, 6) : null;
+    if (!p || !mv || !mv.length || !mv.every(m => typeof m === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(m))) return cb({ ok: false });
+    const r = puzzleStep(p, mv);
+    if (r.status === 'wrong') return cb({ ok: true, status: 'wrong' });
+    let streak = user.puzzle.streak;
+    if (r.done) {
+      const today = dayKey();
+      if (user.puzzle.last !== today) {
+        user.puzzle.streak = user.puzzle.last === dayKey(Date.now() - 86400e3) ? user.puzzle.streak + 1 : 1;
+        user.puzzle.last = today;
+        user.puzzle.solved += 1;
+        db.save();
+      }
+      streak = user.puzzle.streak;
+    }
+    cb({ ok: true, status: 'ok', reply: r.reply, done: !!r.done, streak });
+  });
+
+  socket.on('puzzle_hint', (d, cb) => {
+    if (typeof cb !== 'function') return;
+    const p = puzzleToday();
+    const mv = d && Array.isArray(d.moves) ? d.moves.slice(0, 6) : [];
+    if (!p) return cb({ ok: false });
+    let node = p.tree;
+    for (let i = 0; i < mv.length; i++) {          // oldingi yurishlar boʻyicha joriy tugunni topamiz
+      const sub = node && node[mv[i]];
+      if (!sub) return cb({ ok: false });
+      const keys = Object.keys(sub);
+      const reply = keys.sort((a, b) => treeDepth(sub[b]) - treeDepth(sub[a]))[0];
+      node = sub[reply];
+    }
+    if (!node) return cb({ ok: false });
+    cb({ ok: true, from: Object.keys(node)[0].slice(0, 2) });
+  });
+
+  // ----- Doʻstni chaqirish -----
+  function dropInvites() {
+    for (const [code, inv] of invites) if (inv.host === uid) invites.delete(code);
+  }
+  socket.on('invite', (d, cb) => {
+    if (typeof cb !== 'function') return;
+    const mode = d && d.mode;
+    if (!MODES[mode] || activeGame.has(uid)) return cb({ ok: false, error: 'busy' });
+    removeFromQueues(uid);
+    dropInvites();
+    const code = crypto.randomBytes(6).toString('base64url');
+    invites.set(code, { host: uid, mode, created: Date.now() });
+    cb({ ok: true, code, link: inviteLink(code), modeLabel: MODES[mode].label, ttlMs: INVITE_TTL_MS });
+  });
+  socket.on('cancel_invite', () => dropInvites());
+
+  socket.on('join', (d, cb) => {
+    if (typeof cb !== 'function') cb = () => {};
+    const code = d && typeof d.code === 'string' ? d.code.slice(0, 40) : '';
+    const inv = invites.get(code);
+    if (!inv || Date.now() - inv.created > INVITE_TTL_MS) { invites.delete(code); return cb({ ok: false, error: 'expired' }); }
+    if (inv.host === uid) return cb({ ok: false, error: 'self' });
+    if (activeGame.has(uid)) return cb({ ok: false, error: 'ingame' });
+    if (!online.has(inv.host) || activeGame.has(inv.host)) return cb({ ok: false, error: 'host_gone' });
+    invites.delete(code);
+    removeFromQueues(uid); removeFromQueues(inv.host);
+    const hostP = humanPlayer(db.getUser(inv.host), inv.mode), meP = humanPlayer(user, inv.mode);
+    const hostWhite = Math.random() < 0.5;
+    cb({ ok: true });
+    newGame(inv.mode, hostWhite ? hostP : meP, hostWhite ? meP : hostP, { friendly: true });
+  });
+
   socket.on('bot', (d) => {
     const mode = d && d.mode;
     const level = Number(d && d.level);
@@ -502,6 +631,7 @@ io.on('connection', socket => {
     if (online.get(uid) !== socket) return;            // boshqa oynada ochilgan edi
     online.delete(uid);
     removeFromQueues(uid);
+    dropInvites();
     const gm = activeGame.get(uid);
     if (gm && !gm.over) {
       const c = gm.players.w.id === uid ? 'w' : 'b';
@@ -510,6 +640,13 @@ io.on('connection', socket => {
     }
   });
 });
+
+function inviteLink(code) {
+  if (!botUsername) return '';
+  const base = 'https://t.me/' + botUsername + (APP_SHORT_NAME ? '/' + APP_SHORT_NAME : '');
+  return base + '?startapp=j_' + code;
+}
+setInterval(() => { for (const [c, i] of invites) if (Date.now() - i.created > INVITE_TTL_MS) invites.delete(c); }, 60000);
 
 // ---------- Telegram Bot API (Stars toʻlovlari) ----------
 async function tgApi(method, body) {
@@ -588,6 +725,7 @@ async function pollTelegram() {
 }
 
 startEngine();
+if (BOT_TOKEN && !botUsername) tgApi('getMe', {}).then(r => { botUsername = r.username || ''; }).catch(e => console.error('getMe:', e.message));
 if (STARS_ENABLED) pollTelegram(); else if (process.env.STARS === '1') console.warn('STARS=1, lekin BOT_TOKEN yoki DATA_DIR yoʻq: sotuv oʻchirilgan');
 server.listen(PORT, () => {
   console.log('Shaxmat server: http://localhost:' + PORT + (DEV ? '  (DEV rejim)' : ''));
