@@ -105,6 +105,17 @@
   .skc .st.lock { background: #f4f4f6; color: var(--muted); }
   .skc .st.star { background: #fff4cf; color: #8a6508; font-weight: 700; }
   .skc.locked .pv { opacity: .55; }
+  /* bosh sahifa kartalari, masala, taklif */
+  .tile { display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer; }
+  .tile .ic { font-size: 30px; flex: none; width: 44px; height: 44px; border-radius: 12px; background: #f1f5ff; display: flex; align-items: center; justify-content: center; }
+  .tile .tx { flex: 1; min-width: 0; }
+  .tile .tx b { display: block; font-size: 16px; }
+  .tile .go { color: #b0b0b8; font-size: 22px; flex: none; }
+  .tile.done .ic { background: #eaf7ee; }
+  #pz-board { width: 100%; max-width: 440px; margin: 6px auto; touch-action: manipulation; }
+  #pz-status { margin: 8px 0; min-height: 24px; font-size: 16px; font-weight: 600; }
+  #pz-status.ok { color: var(--green); } #pz-status.bad { color: var(--red); }
+  .linkbox { word-break: break-all; font-size: 13px; background: #f6f6f9; border-radius: 8px; padding: 8px; margin: 8px 0; user-select: all; }
 </style>
 </head>
 <body>
@@ -130,6 +141,8 @@
       <button id="btn-bot" class="sec">Boshlash</button>
     </div>
   </div>
+  <div class="card tile" id="t-invite"><div class="ic">🤝</div><div class="tx"><b>Doʻstni chaqirish</b><span class="muted">Havola yuboring, reytingsiz oʻynang</span></div><div class="go">›</div></div>
+  <div class="card tile" id="t-puzzle" style="display:none"><div class="ic" id="pz-ic">🧩</div><div class="tx"><b>Kunlik masala</b><span class="muted" id="pz-sub"></span></div><div class="go">›</div></div>
   <div id="conn" class="muted" style="margin-top:10px"></div>
 </div>
 
@@ -197,6 +210,31 @@
     <button id="btn-bot2" class="green">Botga qarshi oʻynash</button>
   </div>
   <button id="btn-cancel" class="sec">Bekor qilish</button>
+</div>
+
+<!-- DOʻST KUTISH -->
+<div id="s-invite" class="screen">
+  <h2>🤝 Doʻstni chaqirish</h2>
+  <div class="card">
+    <div class="muted" id="inv-mode"></div>
+    <div class="spin"></div>
+    <div>Doʻst havolani ochishini kutyapmiz...</div>
+    <div class="muted" id="inv-note" style="margin-top:6px">Havola 10 daqiqa amal qiladi. Bu oʻyin reytingga taʼsir qilmaydi.</div>
+    <div class="linkbox" id="inv-link"></div>
+    <button id="btn-inv-share" class="green">Doʻstga yuborish</button>
+    <button id="btn-inv-copy" class="sec">Havolani nusxalash</button>
+  </div>
+  <button id="btn-inv-cancel" class="sec">Bekor qilish</button>
+</div>
+
+<!-- MASALA -->
+<div id="s-puzzle" class="screen">
+  <h2 id="pz-title">🧩 Kunlik masala</h2>
+  <div class="muted" id="pz-meta"></div>
+  <div id="pz-board"></div>
+  <div id="pz-status"></div>
+  <div class="seg"><button id="pz-hint" class="sec">💡 Maslahat</button><button id="pz-reset" class="sec">↺ Qaytadan</button></div>
+  <button id="pz-back" class="sec" style="margin-top:8px">‹ Menyu</button>
 </div>
 
 <!-- OYIN -->
@@ -655,10 +693,10 @@
         var $it = $('<div class="it">');
         $it.append($('<div class="res ' + g.result + '">').text(g.result === 'w' ? 'G' : g.result === 'l' ? 'M' : 'D'));
         var $mid = $('<div class="mid">');
-        $mid.append($('<div>').text((g.bot ? '🤖 ' : '') + g.opp + ' (' + g.oppRating + ')'));
+        $mid.append($('<div>').text((g.bot ? '🤖 ' : g.friend ? '🤝 ' : '') + g.opp + ' (' + g.oppRating + ')'));
         $mid.append($('<div class="muted">').text(MODE_LABEL[g.mode] + ' · ' + fmtDate(g.t)));
         $it.append($mid);
-        $it.append($('<div class="' + (g.change > 0 ? 'plus' : g.change < 0 ? 'minus' : 'muted') + '">').text(ch));
+        $it.append($('<div class="' + (g.change > 0 ? 'plus' : g.change < 0 ? 'minus' : 'muted') + '">').text(g.friend ? 'doʻst' : ch));
         $h.append($it);
       });
     }
@@ -782,13 +820,13 @@
   socket.on('game_start', function (p) {
     stopSearch();
     G = { id: p.gameId, color: p.color, turn: p.turn, clocks: p.clocks, turnAt: Date.now(), lastMove: p.lastMove, over: false,
-          mode: p.mode, opp: p.opponent, weight: p.weight };
+          mode: p.mode, opp: p.opponent, weight: p.weight, friendly: !!p.friendly };
     chess = new Chess(); chess.load(p.fen);
     G.skins = p.skins || { me: curSkin, opp: DEFAULT_SKIN };
     applyBoardCss(G.skins.me.board);
     lastTurnForAlert = null;
     $('#m-over').removeClass('on');
-    $('#opp-name').text((p.opponent.bot ? '🤖 ' : '') + p.opponent.name + ' (' + p.opponent.rating + ')');
+    $('#opp-name').text((p.opponent.bot ? '🤖 ' : p.friendly ? '🤝 ' : '') + p.opponent.name + ' (' + p.opponent.rating + ')');
     $('#my-name').text((me ? me.name : 'Siz') + ' (' + p.myRating + ')');
     show('s-game');
     makeBoard(p.color === 'w' ? 'white' : 'black');
@@ -819,7 +857,9 @@
     if (d.reason === 'aborted') title = 'Oʻyin bekor qilindi';
     $('#over-title').text(title);
     $('#over-reason').text(REASONS[d.reason] || d.reason);
+    $('#btn-again').toggle(!G.friendly);
     if (d.reason === 'aborted') { $('#over-rating').text(''); $('#over-note').text('Reyting oʻzgarmadi'); }
+    else if (G.friendly) { $('#over-rating').text(''); $('#over-note').text('Doʻstona oʻyin: reyting va statistika oʻzgarmaydi'); }
     else {
       var ch = d.change;
       $('#over-rating').html('Reyting: ' + d.newRating + ' <span class="' + (ch > 0 ? 'plus' : ch < 0 ? 'minus' : '') + '">(' + (ch > 0 ? '+' : '') + ch + ')</span>');
@@ -841,6 +881,127 @@
     mode = m; $('#m-blitz').toggleClass('on', m === 'blitz'); $('#m-rapid').toggleClass('on', m === 'rapid');
     if (bot) socket.emit('bot', { mode: m, level: $('#bot-level').val() });
     else socket.emit('find', { mode: m });
+  });
+
+  // ===== DOʻSTNI CHAQIRISH =====
+  var invLink = '';
+  var INV_ERR = { expired: 'Havola eskirgan yoki ishlatilgan', self: 'Bu sizning oʻz havolangiz', ingame: 'Avval joriy oʻyinni tugating',
+                  host_gone: 'Doʻstingiz hozir band yoki ilovadan chiqib ketgan', busy: 'Avval joriy oʻyinni tugating' };
+  $('#t-invite').on('click', function () {
+    socket.emit('invite', { mode: mode }, function (r) {
+      if (!r || !r.ok) { showAlert(INV_ERR[r && r.error] || 'Xatolik, qayta urinib koʻring'); return; }
+      invLink = r.link || (location.origin + '/?join=' + r.code);
+      $('#inv-mode').text(r.modeLabel);
+      $('#inv-link').text(invLink);
+      show('s-invite');
+    });
+  });
+  function inviteText() { return 'Men bilan shaxmat oʻynaymizmi? Havolani bosing:'; }
+  $('#btn-inv-share').on('click', function () {
+    var u = 'https://t.me/share/url?url=' + encodeURIComponent(invLink) + '&text=' + encodeURIComponent(inviteText());
+    if (tg && tg.openTelegramLink && tg.initData) tg.openTelegramLink(u);
+    else window.open(u, '_blank');
+  });
+  $('#btn-inv-copy').on('click', function () {
+    var done = function () { showAlert('Havola nusxalandi', true); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(invLink).then(done, function () { showAlert('Havolani qoʻlda belgilab nusxalang'); });
+    else showAlert('Havolani qoʻlda belgilab nusxalang');
+  });
+  $('#btn-inv-cancel').on('click', function () { socket.emit('cancel_invite'); show('s-menu'); });
+
+  // Doʻst havolasi orqali kirganda (startapp=j_KOD yoki ?join=KOD) avtomatik qoʻshilamiz
+  var joinTried = false;
+  function tryJoin() {
+    if (joinTried) return; joinTried = true;
+    var code = params.get('join') || '';
+    try {
+      var sp = tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param;
+      if (sp && sp.indexOf('j_') === 0) code = sp.slice(2);
+    } catch (e) {}
+    if (!/^[A-Za-z0-9_-]{4,40}$/.test(code)) return;
+    socket.emit('join', { code: code }, function (r) {
+      if (r && !r.ok) showAlert(INV_ERR[r.error] || 'Qoʻshilib boʻlmadi');
+    });
+  }
+  socket.on('me', function () { tryJoin(); });
+
+  // ===== KUNLIK MASALA =====
+  var PZ = null, pzChess = null, pzBoard = null, pzSel = null, pzMoves = [], pzBusy = false, pzDone = false;
+  function pzSq(sq) { return $('#pz-board .square-' + sq); }
+  function pzClear() { $('#pz-board .square-55d63').removeClass('sel-sq hint-sq capture-sq'); }
+  function loadPuzzleCard() {
+    socket.emit('puzzle', {}, function (r) {
+      if (!r || !r.ok) { $('#t-puzzle').hide(); return; }
+      PZ = r;
+      $('#t-puzzle').show().toggleClass('done', r.solved);
+      $('#pz-ic').text(r.solved ? '✅' : '🧩');
+      $('#pz-sub').text((r.solved ? 'Bugun yechildi' : 'Mat ' + r.n + ' yurishda') + (r.streak ? ' · 🔥 ' + r.streak + ' kun' : ''));
+    });
+  }
+  socket.on('connect', loadPuzzleCard);
+  function pzStatus(t, cls) { $('#pz-status').text(t).removeClass('ok bad').addClass(cls || ''); }
+  function openPuzzle() {
+    if (!PZ) return;
+    pzChess = new Chess(); pzChess.load(PZ.fen);
+    pzMoves = []; pzSel = null; pzBusy = false; pzDone = false;
+    $('#pz-meta').text('Mat ' + PZ.n + ' yurishda · ' + (pzChess.turn() === 'w' ? 'oq' : 'qora') + ' yuradi' + (PZ.streak ? ' · 🔥 ' + PZ.streak + ' kun' : ''));
+    show('s-puzzle');
+    if (pzBoard) pzBoard.destroy();
+    pzBoard = Chessboard('pz-board', { draggable: false, position: PZ.fen, orientation: pzChess.turn() === 'w' ? 'white' : 'black', pieceTheme: pieceTheme });
+    pzStatus(PZ.solved ? 'Bu masalani bugun yechgansiz. Qayta urinib koʻring!' : 'Toʻgʻri yurishni toping');
+  }
+  $('#t-puzzle').on('click', openPuzzle);
+  $('#pz-back').on('click', function () { show('s-menu'); loadPuzzleCard(); });
+  $('#pz-reset').on('click', openPuzzle);
+  $('#pz-hint').on('click', function () {
+    if (pzDone || pzBusy) return;
+    socket.emit('puzzle_hint', { moves: pzMoves }, function (r) {
+      if (r && r.ok) { pzClear(); pzSq(r.from).addClass('sel-sq'); pzStatus('Shu dona bilan yuring'); }
+    });
+  });
+  function pzUci(m) { return m.from + m.to + (m.promotion || ''); }
+  $('#pz-board').on('click', '.square-55d63', function () {
+    if (!pzChess || pzBusy || pzDone) return;
+    var sq = $(this).attr('data-square');
+    if (pzSel) {
+      var legal = pzChess.moves({ square: pzSel, verbose: true }).some(function (m) { return m.to === sq; });
+      if (legal) {
+        var mv = pzChess.move({ from: pzSel, to: sq, promotion: 'q' });
+        pzMoves.push(pzUci(mv)); pzSel = null; pzBusy = true;
+        pzBoard.position(pzChess.fen(), false); pzClear();
+        socket.emit('puzzle_move', { moves: pzMoves }, function (r) {
+          if (!r || !r.ok || r.status === 'wrong') {
+            setTimeout(function () {
+              pzChess.undo(); pzMoves.pop(); pzBoard.position(pzChess.fen(), false);
+              pzBusy = false; pzStatus('Notoʻgʻri yurish, yana urinib koʻring', 'bad');
+              try { tg.HapticFeedback.notificationOccurred('error'); } catch (e) {}
+            }, 400);
+            return;
+          }
+          if (r.done) {
+            pzDone = true; pzBusy = false;
+            pzStatus('✅ Toʻgʻri! Masala yechildi' + (r.streak ? ' · 🔥 ' + r.streak + ' kun' : ''), 'ok');
+            showAlert('🎉 Masala yechildi!', true);
+            if (PZ) { PZ.solved = true; PZ.streak = r.streak; }
+            return;
+          }
+          pzStatus('Toʻgʻri! Davom eting', 'ok');
+          setTimeout(function () {
+            pzChess.move({ from: r.reply.slice(0, 2), to: r.reply.slice(2, 4), promotion: r.reply[4] || 'q' });
+            pzBoard.position(pzChess.fen(), false); pzBusy = false;
+          }, 600);
+        });
+        return;
+      }
+    }
+    var p = pzChess.get(sq);
+    pzClear(); pzSel = null;
+    if (p && p.color === pzChess.turn()) {
+      pzSel = sq; pzSq(sq).addClass('sel-sq');
+      pzChess.moves({ square: sq, verbose: true }).forEach(function (m) {
+        pzSq(m.to).addClass(m.captured || m.flags.indexOf('e') > -1 ? 'capture-sq' : 'hint-sq');
+      });
+    }
   });
 </script>
 </body>
