@@ -73,6 +73,7 @@ function getUser(id, name, extra) {
   if (!u.skins) { u.skins = []; changed = true; }
   if (!u.equipped) { u.equipped = {}; changed = true; }
   if (!u.payments) { u.payments = []; changed = true; }
+  if (!u.puzzle) { u.puzzle = { last: '', streak: 0, solved: 0 }; changed = true; }
   if (!u.pid) { u.pid = makePid(id); changed = true; }
   if (extra) {
     const photo = cleanPhoto(extra.photo), username = cleanUsername(extra.username);
