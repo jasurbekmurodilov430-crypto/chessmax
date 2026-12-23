@@ -29,7 +29,13 @@
   .ratings { display: flex; gap: 10px; }
   .ratings div { flex: 1; background: #f6f6f9; border-radius: 10px; padding: 8px; }
   /* O'yin paneli */
-  #board { width: 100%; max-width: 440px; margin: 6px auto; touch-action: manipulation; }
+  #board-frame { width: 100%; max-width: 440px; margin: 6px auto; box-sizing: border-box; border-radius: 10px; }
+  #board-frame.imgb { background: var(--bimg) center / 100% 100% no-repeat; padding: 8.333%; box-shadow: 0 3px 12px rgba(0,0,0,.25); }
+  #board { width: 100%; margin: 0 auto; touch-action: manipulation; }
+  #board-frame.imgb .white-1e1d7, #board-frame.imgb .black-3c85d { background: transparent !important; }
+  #board-frame.imgb .board-b72b1 { border: 0 !important; }
+  .pv .bimg { background-size: cover; background-position: center; }
+  .prem { display: inline-block; font-size: 11px; font-weight: 800; color: #8a6508; background: #fff4cf; border-radius: 6px; padding: 1px 5px; margin-left: 4px; }
   .bar { display: flex; justify-content: space-between; align-items: center; max-width: 440px; margin: 0 auto; padding: 6px 10px;
          background: var(--card); border-radius: 10px; }
   .bar .nm { font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62%; }
@@ -240,7 +246,7 @@
 <!-- OYIN -->
 <div id="s-game" class="screen">
   <div class="bar"><div class="nm" id="opp-name">-</div><div class="clock" id="opp-clock">0:00</div></div>
-  <div id="board"></div>
+  <div id="board-frame"><div id="board"></div></div>
   <div class="bar"><div class="nm" id="my-name">-</div><div class="clock" id="my-clock">0:00</div></div>
   <div id="status"></div>
   <button id="btn-resign" class="sec">🏳 Taslim boʻlish</button>
@@ -269,6 +275,16 @@
 <script src="/vendor/chess.js"></script>
 <script src="/socket.io/socket.io.js"></script>
 <script>
+// Kutubxonalar yuklanmay qolsa (sekin tarmoq / server uyqudan turayotgan boʻlsa) bir marta qayta urinamiz
+if (typeof Chess === 'undefined' || typeof jQuery === 'undefined' || typeof Chessboard === 'undefined' || typeof io === 'undefined') {
+  var _n = 0; try { _n = +sessionStorage.getItem('rl') || 0; sessionStorage.setItem('rl', _n + 1); } catch (e) {}
+  if (_n < 3) { setTimeout(function () { location.reload(); }, 1500 + _n * 1500); }
+  document.write('<p style="font:16px sans-serif;padding:24px;text-align:center">Yuklanmoqda… Server uyg‘onyapti, bir necha soniya kuting.</p>');
+  throw new Error('lib-missing');
+}
+try { sessionStorage.removeItem('rl'); } catch (e) {}
+</script>
+<script>
   var tg = window.Telegram && Telegram.WebApp;
   try { tg.ready(); tg.expand(); if (tg.disableVerticalSwipes) tg.disableVerticalSwipes(); } catch (e) {}
 
@@ -283,10 +299,19 @@
     board_qum:      { light: '#f7e6bd', dark: '#d49f55' },
     board_muz:      { light: '#eaf6fd', dark: '#7fb4d6' },
     board_neon:     { light: '#2b2b52', dark: '#15152e' },
-    board_oltin:    { light: '#fff0c2', dark: '#c9a227' }
+    board_oltin:    { light: '#fff0c2', dark: '#c9a227' },
+    board_okean: { light: '#6ba2a7', dark: '#367288', img: '/boards/okean.jpg', th: '/boards/okean_t.jpg' },
+    board_misr: { light: '#cfa76d', dark: '#4d637f', img: '/boards/misr.jpg', th: '/boards/misr_t.jpg' },
+    board_samuray: { light: '#b28d5c', dark: '#6f4b47', img: '/boards/samuray.jpg', th: '/boards/samuray_t.jpg' },
+    board_konfet: { light: '#f5acbd', dark: '#855034', img: '/boards/konfet.jpg', th: '/boards/konfet_t.jpg' },
+    board_qish: { light: '#c4dded', dark: '#80a8c8', img: '/boards/qish.jpg', th: '/boards/qish_t.jpg' },
+    board_vulqon: { light: '#e8742a', dark: '#3b3b42', img: '/boards/vulqon.jpg', th: '/boards/vulqon_t.jpg' },
+    board_ormon: { light: '#b5a36a', dark: '#6b4a2c', img: '/boards/ormon.jpg', th: '/boards/ormon_t.jpg' },
+    board_qirol: { light: '#e4bf68', dark: '#a72e52', img: '/boards/qirol.jpg', th: '/boards/qirol_t.jpg' }
   };
   var SET_ART = {
-    set_klassik: { white: { fill: '#ffffff', stroke: '#1c1c1c', detail: '#1c1c1c' }, black: { fill: '#1c1c1c', stroke: '#1c1c1c', detail: '#8a8a8a' } },
+    set_klassik: { img: '/pieces/klassik/' },
+    set_oddiy: { white: { fill: '#ffffff', stroke: '#1c1c1c', detail: '#1c1c1c' }, black: { fill: '#1c1c1c', stroke: '#1c1c1c', detail: '#8a8a8a' } },
     set_yogoch:  { white: { fill: '#f1dcb4', stroke: '#5a3b1c', detail: '#5a3b1c' }, black: { fill: '#6a4222', stroke: '#2b1a0b', detail: '#d9b98a' } },
     set_jang:    { white: { fill: '#ff7b7b', stroke: '#7a1f1f', detail: '#7a1f1f' }, black: { fill: '#4a8df0', stroke: '#10346b', detail: '#10346b' } },
     set_muz:     { white: { fill: '#effaff', stroke: '#3d93b8', detail: '#3d93b8' }, black: { fill: '#2f78a3', stroke: '#0f405c', detail: '#bfe6f7' } },
@@ -367,11 +392,12 @@
     B: { y: 49, x: 50, hw: 12 }, Q: { y: 47, x: 50, hw: 13 }, K: { y: 47, x: 50, hw: 13 }
   };
 
-  function accessorySvg(acc, type, uid) {
+  function accessorySvg(acc, type, uid, anch) {
+    var HAT = (anch && anch.hat) || HAT_AT, SCARF = (anch && anch.scarf) || SCARF_AT;
     var out = { defs: '', body: '' };
     if (!acc || acc === 'acc_yoq') return out;
     if (SCARF_ART[acc]) {
-      var a = SCARF_AT[type], sc = SCARF_ART[acc], fill = sc.c;
+      var a = SCARF[type], sc = SCARF_ART[acc], fill = sc.c;
       if (sc.c === 'rainbow') {
         out.defs = '<linearGradient id="' + uid + 'r" x1="0" y1="0" x2="1" y2="0">' +
           ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'].map(function (c, i) {
@@ -386,7 +412,7 @@
         '<path d="M' + (tx + 2) + ' ' + (a.y + 14) + ' h8"/><path d="M' + (tx + 2) + ' ' + (a.y + 18) + ' h8"/></g>';
       return out;
     }
-    var h = HAT_AT[type];
+    var h = HAT[type];
     var open = '<g transform="translate(' + h.x + ' ' + h.y + ') rotate(' + h.r + ') scale(' + h.s + ')" stroke-linejoin="round">';
     if (acc === 'acc_qorbobo') {
       out.body = open +
@@ -413,10 +439,33 @@
     return out;
   }
 
+
+  // Rasmli (raster) dona toʻplamlari uchun qalpoq/sharf joylashuvi (100x100 maydonda, rasmdan oʻlchangan)
+  var RAST_ANCH = {
+    hat: {
+      P: { x: 50, y: 50, s: 0.95, r: 0 },  R: { x: 50, y: 41, s: 1.3, r: 0 },   N: { x: 46, y: 33, s: 1.05, r: 14 },
+      B: { x: 50, y: 28, s: 0.95, r: 0 },  Q: { x: 50, y: 21, s: 1.2, r: 0 },   K: { x: 50, y: 30, s: 1.15, r: 0 }
+    },
+    scarf: {
+      P: { y: 61, x: 50, hw: 9 },  R: { y: 52, x: 50, hw: 12 }, N: { y: 55, x: 52, hw: 13 },
+      B: { y: 57, x: 50, hw: 9 },  Q: { y: 49, x: 50, hw: 10 }, K: { y: 50, x: 50, hw: 10 }
+    }
+  };
+  function setOf(skin) { return SET_ART[skin.set] || SET_ART.set_klassik; }
+  // Premium (rasmli) toʻplamlarda aksessuar ishlamaydi
+  function effAcc(skin) { return setOf(skin).noAcc ? 'acc_yoq' : (skin.acc || 'acc_yoq'); }
+  function rasterAccSvg(code, acc, uid) {
+    var a = accessorySvg(acc, code.charAt(1), uid, RAST_ANCH);
+    return { defs: a.defs, body: a.body };
+  }
   var gradSeq = 0;
   function pieceSvg(code, skin) {
     var color = code.charAt(0), type = code.charAt(1);
     var set = SET_ART[skin.set] || SET_ART.set_klassik;
+    if (set.img) {                                  // rasmli toʻplam: rasm + aksessuar
+      var ra = rasterAccSvg(code, effAcc(skin), 'k' + (++gradSeq));
+      return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>' + ra.defs + '</defs><image href="' + set.img + code + '.png" x="0" y="0" width="100" height="100"/>' + ra.body + '</svg>';
+    }
     var side = color === 'w' ? set.white : set.black;
     var shape = SHAPES[type];
     var uid = 'k' + (++gradSeq);
@@ -439,13 +488,46 @@
     if (G && G.skins) return c === G.color ? G.skins.me : G.skins.opp;
     return curSkin;
   }
+  // Rasmli toʻplamda aksessuar boʻlsa, rasm va aksessuarni canvas orqali birlashtirib saqlaymiz (<img> ichida tashqi rasm ishlamaydi)
+  var RC = {}, RCwait = {};
+  function composite(key, code, skin) {
+    if (RCwait[key]) return; RCwait[key] = 1;
+    var set = setOf(skin), acc = effAcc(skin), ra = rasterAccSvg(code, acc, 'c' + (++gradSeq));
+    var base = new Image(), top = new Image(), n = 0;
+    function done() {
+      if (++n < 2) return;
+      var cv = document.createElement('canvas'); cv.width = cv.height = 256;
+      var cx = cv.getContext('2d'); cx.drawImage(base, 0, 0, 256, 256); cx.drawImage(top, 0, 0, 256, 256);
+      RC[key] = cv.toDataURL('image/png');
+      if (typeof board !== 'undefined' && board && board.resize) board.resize();
+      if (typeof pzBoard !== 'undefined' && pzBoard && pzBoard.resize) pzBoard.resize();
+    }
+    base.onload = done; top.onload = done; base.onerror = top.onerror = function () {};
+    base.src = set.img + code + '.png';
+    top.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="256" height="256"><defs>' + ra.defs + '</defs>' + ra.body + '</svg>');
+  }
   function pieceTheme(piece) {
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pieceSvg(piece, skinForColor(piece.charAt(0))));
+    var skin = skinForColor(piece.charAt(0)), set = setOf(skin);
+    if (set.img) {
+      var acc = effAcc(skin);
+      if (acc === 'acc_yoq') return set.img + piece + '.png';
+      var key = skin.set + '|' + acc + '|' + piece;
+      if (RC[key]) return RC[key];
+      composite(key, piece, skin);
+      return set.img + piece + '.png';
+    }
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pieceSvg(piece, skin));
   }
   function applyBoardCss(id) {
     var b = BOARD_ART[id] || BOARD_ART.board_klassik;
     document.documentElement.style.setProperty('--light', b.light);
     document.documentElement.style.setProperty('--dark', b.dark);
+    var fr = document.getElementById('board-frame');
+    if (fr) {
+      if (b.img) { fr.style.setProperty('--bimg', 'url(' + b.img + ')'); fr.classList.add('imgb'); }
+      else { fr.style.removeProperty('--bimg'); fr.classList.remove('imgb'); }
+      if (typeof board !== 'undefined' && board && board.resize) board.resize();
+    }
   }
   applyBoardCss(curSkin.board);
 
@@ -567,6 +649,7 @@
     var mine = SK ? SK.equipped : curSkin;
     if (s.type === 'board') {
       var b = BOARD_ART[s.id] || BOARD_ART.board_klassik;
+      if (b.th) return '<div class="bimg" style="background-image:url(' + b.th + ')"></div>';
       return '<div style="background:' + b.light + '"></div><div style="background:' + b.dark + '"></div><div style="background:' + b.light + '"></div><div style="background:' + b.dark + '"></div>';
     }
     var bd = BOARD_ART[mine.board] || BOARD_ART.board_klassik;
@@ -582,7 +665,8 @@
     var pcs = ['wK', 'bQ', 'wN', 'bP'];
     $('#sk-preview').html(pcs.map(function (c, i) {
       return '<div class="sq" style="background:' + (i % 2 ? bd.dark : bd.light) + '">' + pieceSvg(c, e) + '</div>';
-    }).join(''));
+    }).join('')).css('background-image', bd.th ? 'url(' + bd.img + ')' : '').css('background-size', 'cover');
+    $('#sk-preview .sq').css('background', bd.th ? 'transparent' : '').each(function (i) { if (!bd.th) $(this).css('background', i % 2 ? bd.dark : bd.light); });
     var p = SK.progress;
     $('#sk-prog').text('Reytingingiz: ' + p.rating + ' · Oʻyin: ' + p.games + ' · Gʻalaba: ' + p.wins);
   }
