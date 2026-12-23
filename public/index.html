@@ -316,7 +316,15 @@ try { sessionStorage.removeItem('rl'); } catch (e) {}
     set_jang: { img: '/pieces/klassik/', tint: { w: ['#4a0f0f', '#d94545', '#ffb3a0'], b: ['#0a1d44', '#2f6fd8', '#9cc4ff'] } },
     set_muz: { img: '/pieces/klassik/', tint: { w: ['#2f5a80', '#bfe6fa', '#ffffff'], b: ['#0d2a4a', '#3b78b5', '#9fd4f5'] } },
     set_kumush: { img: '/pieces/klassik/', tint: { w: ['#3a3f4a', '#c4c9d2', '#ffffff'], b: ['#3d2a05', '#c9a227', '#fff0a0'] } },
-    set_neon: { img: '/pieces/klassik/', tint: { w: ['#00424a', '#19e6f0', '#d8ffff'], b: ['#3d0040', '#e01bd8', '#ffc4fb'] } }
+    set_neon: { img: '/pieces/klassik/', tint: { w: ['#00424a', '#19e6f0', '#d8ffff'], b: ['#3d0040', '#e01bd8', '#ffc4fb'] } },
+    set_okean: { img: '/pieces/klassik/', sprite: '/pieces/okean.webp', noAcc: true },
+    set_misr: { img: '/pieces/klassik/', sprite: '/pieces/misr.webp', noAcc: true },
+    set_samuray: { img: '/pieces/klassik/', sprite: '/pieces/samuray.webp', noAcc: true },
+    set_konfet: { img: '/pieces/klassik/', sprite: '/pieces/konfet.webp', noAcc: true },
+    set_bayram: { img: '/pieces/klassik/', sprite: '/pieces/bayram.webp', noAcc: true },
+    set_qorodam: { img: '/pieces/klassik/', sprite: '/pieces/qorodam.webp', noAcc: true },
+    set_qirollik: { img: '/pieces/klassik/', sprite: '/pieces/qirollik.webp', noAcc: true },
+    set_magiya: { img: '/pieces/klassik/', sprite: '/pieces/magiya.webp', noAcc: true }
   };
   var SCARF_ART = {
     acc_sharf_qizil:  { c: '#e53935', d: '#8e1b18' },
@@ -489,13 +497,31 @@ try { sessionStorage.removeItem('rl'); } catch (e) {}
       tintDone();
     }
   }
+
+  // Rasmli (premium) toʻplamlar: bitta uzun rasmdan (12 ta dona) kesib olinadi
+  var SPR_ORDER = ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'];
+  function spriteBuild(id) {
+    if (TCwait[id]) return; TCwait[id] = 1;
+    var im = new Image();
+    im.onload = function () {
+      SPR_ORDER.forEach(function (code, i) {
+        var cv = document.createElement('canvas'); cv.width = cv.height = 256;
+        cv.getContext('2d').drawImage(im, i * 256, 0, 256, 256, 0, 0, 256, 256);
+        TC[id + '|' + code] = cv.toDataURL('image/png');
+      });
+      tintDone();
+    };
+    im.onerror = function () { TCwait[id] = 0; };
+    im.src = SET_ART[id].sprite;
+  }
   // Dona rasmi manzili: oddiy rasmli toʻplam yoki rang berilgan (tayyor boʻlmasa vaqtincha klassik)
   function pieceUrl(setId, code) {
     var set = SET_ART[setId];
+    if (set && set.sprite) { var u2 = TC[setId + '|' + code]; if (u2) return u2; spriteBuild(setId); return '/pieces/klassik/' + code + '.png'; }
     if (set && set.tint) { var u = TC[setId + '|' + code]; if (u) return u; tintBuild(setId); return '/pieces/klassik/' + code + '.png'; }
     return ((set && set.img) || '/pieces/klassik/') + code + '.png';
   }
-  function pieceReady(setId, code) { var set = SET_ART[setId]; return !(set && set.tint) || !!TC[setId + '|' + code]; }
+  function pieceReady(setId, code) { var set = SET_ART[setId]; return !(set && (set.tint || set.sprite)) || !!TC[setId + '|' + code]; }
 
   // Rasmli (raster) dona toʻplamlari uchun qalpoq/sharf joylashuvi (100x100 maydonda, rasmdan oʻlchangan)
   var RAST_ANCH = {
@@ -731,11 +757,12 @@ try { sessionStorage.removeItem('rl'); } catch (e) {}
 
   function renderSkinGrid() {
     var $g = $('#sk-grid').empty();
+    if (skTab === 'acc' && (SET_ART[SK.equipped.set] || {}).noAcc) $g.append('<div style="grid-column:1/-1;background:#fff4cf;color:#6b4c00;border-radius:10px;padding:8px 10px;font-size:13px">⚠️ Premium donalarda qalpoq va sharflar ishlamaydi. Aksessuar uchun oddiy toʻplamni tanlang.</div>');
     SK.catalog.filter(function (s) { return s.type === skTab; }).forEach(function (s) {
       var owned = SK.owned.indexOf(s.id) > -1, eq = SK.equipped[s.type] === s.id;
       var $c = $('<div class="skc">').toggleClass('eq', eq).toggleClass('locked', !owned).attr('data-id', s.id);
       $c.append($('<div class="pv">').html(previewHtml(s)));
-      $c.append($('<div class="nm3">').text(s.name));
+      $c.append($('<div class="nm3">').text(s.name).append(s.premium ? '<span class="prem">PREMIUM</span>' : ''));
       var $st = $('<div class="st">');
       if (eq) $st.addClass('own').text('✓ Tanlangan');
       else if (owned) $st.addClass('own').text('Tanlash');
