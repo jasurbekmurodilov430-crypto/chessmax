@@ -30,7 +30,7 @@
   .ratings div { flex: 1; background: #f6f6f9; border-radius: 10px; padding: 8px; }
   /* O'yin paneli */
   #board-frame { width: 100%; max-width: 440px; margin: 6px auto; box-sizing: border-box; border-radius: 10px; }
-  #board-frame.imgb { background: var(--bimg) center / 100% 100% no-repeat; padding: 8.333%; box-shadow: 0 3px 12px rgba(0,0,0,.25); }
+  #board-frame.imgb { background: var(--bimg) center / 100% 100% no-repeat; padding: 10.98%; }
   #board { width: 100%; margin: 0 auto; touch-action: manipulation; }
   #board-frame.imgb .white-1e1d7, #board-frame.imgb .black-3c85d { background: transparent !important; }
   #board-frame.imgb .board-b72b1 { border: 0 !important; }
@@ -300,23 +300,23 @@ try { sessionStorage.removeItem('rl'); } catch (e) {}
     board_muz:      { light: '#eaf6fd', dark: '#7fb4d6' },
     board_neon:     { light: '#2b2b52', dark: '#15152e' },
     board_oltin:    { light: '#fff0c2', dark: '#c9a227' },
-    board_okean: { light: '#6ba2a7', dark: '#367288', img: '/boards/okean.jpg', th: '/boards/okean_t.jpg' },
-    board_misr: { light: '#cfa76d', dark: '#4d637f', img: '/boards/misr.jpg', th: '/boards/misr_t.jpg' },
-    board_samuray: { light: '#b28d5c', dark: '#6f4b47', img: '/boards/samuray.jpg', th: '/boards/samuray_t.jpg' },
-    board_konfet: { light: '#f5acbd', dark: '#855034', img: '/boards/konfet.jpg', th: '/boards/konfet_t.jpg' },
-    board_qish: { light: '#c4dded', dark: '#80a8c8', img: '/boards/qish.jpg', th: '/boards/qish_t.jpg' },
-    board_vulqon: { light: '#e8742a', dark: '#3b3b42', img: '/boards/vulqon.jpg', th: '/boards/vulqon_t.jpg' },
-    board_ormon: { light: '#b5a36a', dark: '#6b4a2c', img: '/boards/ormon.jpg', th: '/boards/ormon_t.jpg' },
-    board_qirol: { light: '#e4bf68', dark: '#a72e52', img: '/boards/qirol.jpg', th: '/boards/qirol_t.jpg' }
+    board_okean: { light: '#7baea9', dark: '#318292', img: '/boards/okean.webp', th: '/boards/okean_t.webp' },
+    board_misr: { light: '#e0b973', dark: '#40638c', img: '/boards/misr.webp', th: '/boards/misr_t.webp' },
+    board_samuray: { light: '#d1aa6b', dark: '#613f35', img: '/boards/samuray.webp', th: '/boards/samuray_t.webp' },
+    board_konfet: { light: '#f7afc1', dark: '#86502e', img: '/boards/konfet.webp', th: '/boards/konfet_t.webp' },
+    board_qish: { light: '#d0e6f2', dark: '#4d81a4', img: '/boards/qish.webp', th: '/boards/qish_t.webp' },
+    board_vulqon: { light: '#e86224', dark: '#493c3e', img: '/boards/vulqon.webp', th: '/boards/vulqon_t.webp' },
+    board_ormon: { light: '#a59750', dark: '#78502f', img: '/boards/ormon.webp', th: '/boards/ormon_t.webp' },
+    board_qirol: { light: '#c79c56', dark: '#4458a5', img: '/boards/qirol.webp', th: '/boards/qirol_t.webp' }
   };
   var SET_ART = {
     set_klassik: { img: '/pieces/klassik/' },
     set_oddiy: { white: { fill: '#ffffff', stroke: '#1c1c1c', detail: '#1c1c1c' }, black: { fill: '#1c1c1c', stroke: '#1c1c1c', detail: '#8a8a8a' } },
-    set_yogoch:  { white: { fill: '#f1dcb4', stroke: '#5a3b1c', detail: '#5a3b1c' }, black: { fill: '#6a4222', stroke: '#2b1a0b', detail: '#d9b98a' } },
-    set_jang:    { white: { fill: '#ff7b7b', stroke: '#7a1f1f', detail: '#7a1f1f' }, black: { fill: '#4a8df0', stroke: '#10346b', detail: '#10346b' } },
-    set_muz:     { white: { fill: '#effaff', stroke: '#3d93b8', detail: '#3d93b8' }, black: { fill: '#2f78a3', stroke: '#0f405c', detail: '#bfe6f7' } },
-    set_kumush:  { white: { fill: '#e3e8ef', stroke: '#58627a', detail: '#58627a' }, black: { fill: '#d9ab2b', stroke: '#6b4f06', detail: '#6b4f06' } },
-    set_neon:    { white: { fill: '#ffffff', stroke: '#ff2bd6', detail: '#ff2bd6', glow: true }, black: { fill: '#0d0d1f', stroke: '#00f0ff', detail: '#00f0ff', glow: true } }
+    set_yogoch: { img: '/pieces/klassik/', tint: { w: ['#4a2c12', '#d9b27a', '#f7e3bd'], b: ['#1c0e05', '#5a3519', '#a87648'] } },
+    set_jang: { img: '/pieces/klassik/', tint: { w: ['#4a0f0f', '#d94545', '#ffb3a0'], b: ['#0a1d44', '#2f6fd8', '#9cc4ff'] } },
+    set_muz: { img: '/pieces/klassik/', tint: { w: ['#2f5a80', '#bfe6fa', '#ffffff'], b: ['#0d2a4a', '#3b78b5', '#9fd4f5'] } },
+    set_kumush: { img: '/pieces/klassik/', tint: { w: ['#3a3f4a', '#c4c9d2', '#ffffff'], b: ['#3d2a05', '#c9a227', '#fff0a0'] } },
+    set_neon: { img: '/pieces/klassik/', tint: { w: ['#00424a', '#19e6f0', '#d8ffff'], b: ['#3d0040', '#e01bd8', '#ffc4fb'] } }
   };
   var SCARF_ART = {
     acc_sharf_qizil:  { c: '#e53935', d: '#8e1b18' },
@@ -440,6 +440,63 @@ try { sessionStorage.removeItem('rl'); } catch (e) {}
   }
 
 
+
+  // Rangli toʻplamlar: klassik dona rasmidan rang berish orqali (canvas) yasaladi, alohida fayl kerak emas
+  var TC = {}, TCwait = {};
+  function hexRgb(h) { return [parseInt(h.substr(1, 2), 16), parseInt(h.substr(3, 2), 16), parseInt(h.substr(5, 2), 16)]; }
+  function tintDone() {
+    try { if (typeof board !== 'undefined' && board && board.resize) board.resize(); } catch (e) {}
+    try { if (typeof pzBoard !== 'undefined' && pzBoard && pzBoard.resize) pzBoard.resize(); } catch (e) {}
+    try { if (typeof renderSkinGrid === 'function' && $('#s-skins').is(':visible')) { renderSkinGrid(); renderSkinPreview(); } } catch (e) {}
+  }
+  function tintBuild(id) {
+    if (TCwait[id]) return; TCwait[id] = 1;
+    var set = SET_ART[id], codes = [], left = 0, imgs = {};
+    'wb'.split('').forEach(function (c) { 'KQRBNP'.split('').forEach(function (t) { codes.push(c + t); }); });
+    left = codes.length;
+    codes.forEach(function (code) {
+      var im = new Image();
+      im.onload = function () {
+        var cv = document.createElement('canvas'); cv.width = cv.height = 256;
+        var cx = cv.getContext('2d'); cx.drawImage(im, 0, 0, 256, 256);
+        imgs[code] = { cv: cv, cx: cx, d: cx.getImageData(0, 0, 256, 256) };
+        if (--left === 0) finish();
+      };
+      im.onerror = function () { if (--left === 0) finish(); };
+      im.src = '/pieces/klassik/' + code + '.png';
+    });
+    function finish() {
+      ['w', 'b'].forEach(function (col) {
+        var st = set.tint[col].map(hexRgb), gs = [];
+        codes.filter(function (c) { return c[0] === col && imgs[c]; }).forEach(function (c) {
+          var d = imgs[c].d.data;
+          for (var i = 0; i < d.length; i += 4) if (d[i + 3] > 200) gs.push(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]);
+        });
+        if (!gs.length) return;
+        gs.sort(function (a, b) { return a - b; });
+        var lo = gs[Math.floor(gs.length * 0.02)], hi = gs[Math.floor(gs.length * 0.98)], rg = Math.max(1, hi - lo);
+        codes.filter(function (c) { return c[0] === col && imgs[c]; }).forEach(function (c) {
+          var o = imgs[c], d = o.d.data;
+          for (var i = 0; i < d.length; i += 4) {
+            var g = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2] - lo) / rg; g = g < 0 ? 0 : g > 1 ? 1 : g;
+            var a = g < 0.5 ? st[0] : st[1], b = g < 0.5 ? st[1] : st[2], t = g < 0.5 ? g / 0.5 : (g - 0.5) / 0.5;
+            d[i] = a[0] + (b[0] - a[0]) * t; d[i + 1] = a[1] + (b[1] - a[1]) * t; d[i + 2] = a[2] + (b[2] - a[2]) * t;
+          }
+          o.cx.putImageData(o.d, 0, 0);
+          TC[id + '|' + c] = o.cv.toDataURL('image/png');
+        });
+      });
+      tintDone();
+    }
+  }
+  // Dona rasmi manzili: oddiy rasmli toʻplam yoki rang berilgan (tayyor boʻlmasa vaqtincha klassik)
+  function pieceUrl(setId, code) {
+    var set = SET_ART[setId];
+    if (set && set.tint) { var u = TC[setId + '|' + code]; if (u) return u; tintBuild(setId); return '/pieces/klassik/' + code + '.png'; }
+    return ((set && set.img) || '/pieces/klassik/') + code + '.png';
+  }
+  function pieceReady(setId, code) { var set = SET_ART[setId]; return !(set && set.tint) || !!TC[setId + '|' + code]; }
+
   // Rasmli (raster) dona toʻplamlari uchun qalpoq/sharf joylashuvi (100x100 maydonda, rasmdan oʻlchangan)
   var RAST_ANCH = {
     hat: {
@@ -503,18 +560,19 @@ try { sessionStorage.removeItem('rl'); } catch (e) {}
       if (typeof pzBoard !== 'undefined' && pzBoard && pzBoard.resize) pzBoard.resize();
     }
     base.onload = done; top.onload = done; base.onerror = top.onerror = function () {};
-    base.src = set.img + code + '.png';
+    base.src = pieceUrl(skin.set, code);
     top.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="256" height="256"><defs>' + ra.defs + '</defs>' + ra.body + '</svg>');
   }
   function pieceTheme(piece) {
     var skin = skinForColor(piece.charAt(0)), set = setOf(skin);
     if (set.img) {
       var acc = effAcc(skin);
-      if (acc === 'acc_yoq') return set.img + piece + '.png';
+      if (acc === 'acc_yoq') return pieceUrl(skin.set, piece);
       var key = skin.set + '|' + acc + '|' + piece;
       if (RC[key]) return RC[key];
+      if (!pieceReady(skin.set, piece)) { pieceUrl(skin.set, piece); return '/pieces/klassik/' + piece + '.png'; }
       composite(key, piece, skin);
-      return set.img + piece + '.png';
+      return pieceUrl(skin.set, piece);
     }
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pieceSvg(piece, skin));
   }
