@@ -29,6 +29,15 @@ const CATALOG = [
   { id: 'set_muz',         type: 'set', name: 'Muz',              rule: { t: 'rating', v: 1500 } },
   { id: 'set_kumush',      type: 'set', name: 'Kumush va oltin',  rule: { t: 'wins', v: 50 } },
   { id: 'set_neon',        type: 'set', name: 'Neon',             rule: { t: 'games', v: 100 } },
+  // ----- Dona toʻplamlari: premium (rasmli) -----
+  { id: 'set_okean',       type: 'set', name: 'Chuqur okean',     rule: { t: 'free' }, premium: true },
+  { id: 'set_konfet',      type: 'set', name: 'Konfet shohligi',  rule: { t: 'free' }, premium: true },
+  { id: 'set_misr',        type: 'set', name: 'Qadimgi Misr',     rule: { t: 'stars', v: 60 }, premium: true },
+  { id: 'set_samuray',     type: 'set', name: 'Samuray jangchi',  rule: { t: 'stars', v: 60 }, premium: true },
+  { id: 'set_bayram',      type: 'set', name: 'Qishki bayram',    rule: { t: 'stars', v: 50 }, premium: true },
+  { id: 'set_qorodam',     type: 'set', name: 'Muz va qor odamlar', rule: { t: 'stars', v: 50 }, premium: true },
+  { id: 'set_qirollik',    type: 'set', name: 'Qirollik bayrami', rule: { t: 'stars', v: 100 }, premium: true },
+  { id: 'set_magiya',      type: 'set', name: 'Qora sehr',        rule: { t: 'stars', v: 80 }, premium: true },
   // ----- Aksessuarlar (donalar ustiga) -----
   { id: 'acc_yoq',         type: 'acc', name: 'Yoʻq',             rule: { t: 'free' } },
   { id: 'acc_sharf_qizil', type: 'acc', name: 'Qizil sharf',      rule: { t: 'games', v: 5 } },
